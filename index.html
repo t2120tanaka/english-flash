@@ -1,0 +1,1496 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SpeakFlash! - 英語フラッシュ発音学習アプリ</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Poppins & Noto Sans JP) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Poppins:wght@600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Poppins', 'Noto Sans JP', sans-serif;
+            background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 45%, #ecfdf5 100%);
+            min-height: 100vh;
+        }
+        /* フラッシュカード表示アニメーション */
+        @keyframes popIn {
+            0% { transform: scale(0.92); opacity: 0; }
+            60% { transform: scale(1.03); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop-in {
+            animation: popIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        /* マイクパルスアニメーション */
+        @keyframes micPulse {
+            0% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.55); }
+            70% { box-shadow: 0 0 0 18px rgba(79, 70, 229, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0); }
+        }
+        .mic-listening {
+            animation: micPulse 1.4s infinite;
+        }
+        /* 紙吹雪 */
+        .confetti {
+            position: fixed;
+            top: -12px;
+            z-index: 60;
+            pointer-events: none;
+            animation: confettiFall linear forwards;
+        }
+        @keyframes confettiFall {
+            to { transform: translateY(105vh) rotate(720deg); }
+        }
+        /* スクロールバー */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-indigo-200 selection:text-indigo-900">
+
+    <!-- ヘッダー -->
+    <header class="w-full max-w-5xl mx-auto px-4 pt-4 pb-2 flex items-center justify-between">
+        <button onclick="showScreen('start')" class="flex items-center gap-2.5 group focus:outline-none">
+            <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-md group-hover:scale-105 transition-transform">
+                <i data-lucide="zap" class="w-6 h-6 fill-current"></i>
+            </div>
+            <div class="text-left">
+                <h1 class="text-xl font-black tracking-tight text-indigo-950 leading-none">SpeakFlash!</h1>
+                <p class="text-[11px] font-bold text-indigo-600/90 mt-0.5">英語フラッシュ発音学習（全400語収録）</p>
+            </div>
+        </button>
+
+        <div class="flex items-center gap-2">
+            <button id="muteBtn" onclick="toggleMute()" title="効果音のON/OFF" class="p-2.5 rounded-xl bg-white/90 hover:bg-white text-slate-600 border border-slate-200 shadow-sm transition-all">
+                <i id="muteIcon" data-lucide="volume-2" class="w-5 h-5"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="w-full max-w-5xl mx-auto px-4 pb-12 pt-2">
+
+        <!-- ==============================
+             1. ホーム画面
+        =============================== -->
+        <section id="screen-start" class="space-y-6">
+            <div class="bg-white/95 backdrop-blur-sm rounded-3xl p-6 sm:p-8 shadow-xl shadow-indigo-100/60 border border-white">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-700 mb-2">
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> 各レベル80語から毎回ランダム20問
+                        </span>
+                        <h2 class="text-2xl sm:text-3xl font-black text-slate-800 tracking-tight">
+                            テンポよく発音して<br class="sm:hidden">全単語をマスターしよう！
+                        </h2>
+                    </div>
+                    <div class="flex items-center gap-2 bg-emerald-50 border border-emerald-200/80 px-4 py-2.5 rounded-2xl text-emerald-800 text-xs font-medium shrink-0">
+                        <i data-lucide="refresh-cw" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+                        <span><strong>重複防止機能付き</strong><br>まだ出ていない単語を優先出題！</span>
+                    </div>
+                </div>
+
+                <!-- ステップ1: レベル選択（マスター進捗バー付き） -->
+                <div class="mb-6">
+                    <label class="flex items-center gap-2 text-sm font-bold text-slate-700 mb-3">
+                        <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs flex items-center justify-center">1</span>
+                        出題レベルを選ぶ（全5レベル・各80語）
+                    </label>
+                    <div id="level-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                        <!-- JSで生成 -->
+                    </div>
+                </div>
+
+                <!-- ステップ2: 表示スピード選択 -->
+                <div class="mb-7">
+                    <label class="flex items-center gap-2 text-sm font-bold text-slate-700 mb-3">
+                        <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs flex items-center justify-center">2</span>
+                        表示スピード（制限時間）を選ぶ
+                    </label>
+                    <div id="speed-grid" class="grid grid-cols-3 gap-2.5 sm:gap-3">
+                        <!-- JSで生成 -->
+                    </div>
+                </div>
+
+                <!-- スタートボタン & マイク確認 -->
+                <div class="flex flex-col sm:flex-row items-center gap-3">
+                    <button onclick="startQuiz()" class="w-full sm:flex-1 py-4 px-8 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 active:scale-[0.99] text-white font-black text-lg shadow-lg shadow-indigo-300/60 flex items-center justify-center gap-2.5 transition-all">
+                        <i data-lucide="play" class="w-6 h-6 fill-current"></i>
+                        スタート！（20問チャレンジ）
+                    </button>
+                    <button onclick="testMic()" id="testMicBtn" class="w-full sm:w-auto py-4 px-5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center gap-2 transition-colors">
+                        <i data-lucide="mic" class="w-4 h-4"></i>
+                        <span>マイク確認</span>
+                    </button>
+                </div>
+
+                <!-- マイクステータス通知 -->
+                <div id="mic-status-bar" class="mt-4 hidden text-xs font-medium px-4 py-2.5 rounded-xl flex items-center gap-2"></div>
+            </div>
+
+            <!-- 成長記録＆遊び方 -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="bg-white/95 rounded-2xl p-5 shadow-md border border-white">
+                    <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2 mb-3">
+                        <i data-lucide="info" class="w-4 h-4 text-indigo-500"></i>
+                        学習のポイント
+                    </h3>
+                    <ul class="text-xs text-slate-600 space-y-2.5 leading-relaxed">
+                        <li class="flex items-start gap-2">
+                            <span class="text-indigo-500 font-bold">•</span>
+                            <span><strong>厳しめ判定</strong>：人間が正しく聞き取れるか（完全一致）が基準です。</span>
+                        </li>
+                        <li class="flex items-start gap-2">
+                            <span class="text-indigo-500 font-bold">•</span>
+                            <span><strong>R / L・TH・F / V・語尾の子音</strong>を意識してハッキリ発音しましょう。</span>
+                        </li>
+                        <li class="flex items-start gap-2">
+                            <span class="text-indigo-500 font-bold">•</span>
+                            <span>終了後は間違えた単語の<strong>改善ポイントとお手本音声</strong>で復習できます。</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="md:col-span-2 bg-white/95 rounded-2xl p-5 shadow-md border border-white flex flex-col">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                            <i data-lucide="trending-up" class="w-4 h-4 text-emerald-500"></i>
+                            あなたの成長記録
+                        </h3>
+                        <button onclick="openResetModal()" id="resetProgressBtn" class="text-[11px] font-medium text-slate-400 hover:text-rose-500 transition-colors flex items-center gap-1">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> 記録をリセット
+                        </button>
+                    </div>
+                    <div id="top-history-container" class="flex-1 flex flex-col justify-center">
+                        <!-- JSでグラフと履歴を描画 -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==============================
+             2. クイズ画面（20問フラッシュ）
+        =============================== -->
+        <section id="screen-quiz" class="hidden space-y-4">
+            <!-- 上部ステータスバー -->
+            <div class="bg-white/95 rounded-2xl px-4 py-3 shadow-md border border-white flex items-center justify-between gap-2">
+                <div class="flex items-center gap-3">
+                    <button onclick="abortQuiz()" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors" title="やめて戻る">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span id="quiz-level-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-700">小5</span>
+                            <span id="quiz-speed-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">標準 3.5秒</span>
+                        </div>
+                        <p class="text-sm font-black text-slate-800 mt-0.5">
+                            第 <span id="quiz-current-num" class="text-indigo-600 text-lg">1</span> <span class="text-slate-400">/ 20 問</span>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- コンボ & 正解数 -->
+                <div class="flex items-center gap-3 sm:gap-5">
+                    <div id="combo-badge" class="hidden items-center gap-1 px-3 py-1 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-white font-black text-xs shadow-sm animate-bounce">
+                        <i data-lucide="flame" class="w-3.5 h-3.5 fill-current"></i>
+                        <span id="combo-count">0</span> COMBO!
+                    </div>
+                    <div class="text-right">
+                        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Score</p>
+                        <p id="quiz-score" class="text-xl font-black text-indigo-600 leading-none">0</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- カウントダウンバー -->
+            <div class="w-full h-3.5 bg-white/90 rounded-full overflow-hidden shadow-inner p-0.5">
+                <div id="timer-bar" class="h-full rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500 transition-none w-full"></div>
+            </div>
+
+            <!-- フラッシュカード -->
+            <div class="relative bg-white rounded-3xl p-8 sm:p-12 shadow-xl shadow-indigo-100/60 border border-white min-h-[310px] sm:min-h-[350px] flex flex-col items-center justify-center text-center overflow-hidden">
+                <!-- 〇 / × フィードバック -->
+                <div id="feedback-overlay" class="absolute inset-0 bg-white/95 backdrop-blur-xs flex flex-col items-center justify-center z-20 hidden">
+                    <div id="feedback-icon" class="w-24 h-24 rounded-full flex items-center justify-center mb-3 shadow-lg"></div>
+                    <p id="feedback-title" class="text-3xl font-black mb-1"></p>
+                    <p id="feedback-heard" class="text-sm font-medium text-slate-600 bg-slate-100 px-4 py-1.5 rounded-full"></p>
+                </div>
+
+                <!-- 残り時間 -->
+                <div class="absolute top-5 right-6 text-xs font-bold text-slate-400 flex items-center gap-1">
+                    <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+                    <span id="timer-text">3.5</span>s
+                </div>
+
+                <!-- 単語 -->
+                <div id="word-card-content" class="animate-pop-in w-full">
+                    <h2 id="quiz-word" class="text-5xl sm:text-7xl font-black text-slate-800 tracking-tight mb-3 break-words">apple</h2>
+                    <p id="quiz-meaning" class="text-lg sm:text-xl font-bold text-slate-400">りんご</p>
+                </div>
+
+                <!-- マイク表示 -->
+                <div class="mt-8 flex flex-col items-center gap-3 w-full">
+                    <div id="mic-indicator" class="w-14 h-14 rounded-full bg-indigo-600 text-white flex items-center justify-center shadow-lg transition-colors">
+                        <i data-lucide="mic" class="w-7 h-7"></i>
+                    </div>
+                    <p id="live-transcript" class="text-sm font-bold text-indigo-600 min-h-[20px]">発音してください...</p>
+                </div>
+            </div>
+
+            <!-- フォールバックボタン -->
+            <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+                <button onclick="manualSkip()" class="text-xs font-medium text-slate-400 hover:text-slate-600 bg-white/80 hover:bg-white px-3.5 py-1.5 rounded-full border border-slate-200/80 transition-colors flex items-center gap-1">
+                    <i data-lucide="skip-forward" class="w-3.5 h-3.5"></i> スキップ（不正解として次へ）
+                </button>
+                <button id="manualPassBtn" onclick="manualPass()" class="hidden text-xs font-medium text-emerald-600 hover:text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3.5 py-1.5 rounded-full border border-emerald-200 transition-colors flex items-center gap-1">
+                    <i data-lucide="check" class="w-3.5 h-3.5"></i> 手動で正解にする（マイク非対応時）
+                </button>
+            </div>
+        </section>
+
+        <!-- ==============================
+             3. 結果＆改善ポイント画面
+        =============================== -->
+        <section id="screen-result" class="hidden space-y-6">
+            <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-xl shadow-indigo-100/60 border border-white text-center relative overflow-hidden">
+                <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-bold mb-3">
+                    <span id="result-meta">小学校5年 • 標準 (3.5秒)</span>
+                </div>
+
+                <h2 id="result-comment" class="text-3xl sm:text-4xl font-black tracking-tight mb-2 text-indigo-700">よくできました</h2>
+                <p id="result-subcomment" class="text-sm text-slate-500 font-medium mb-6">安定した発音です。間違えた単語をお手本で確認しよう。</p>
+
+                <div class="grid grid-cols-3 gap-3 max-w-md mx-auto mb-7">
+                    <div class="bg-indigo-50 rounded-2xl p-3.5 border border-indigo-100">
+                        <p class="text-[11px] font-bold text-indigo-500 mb-0.5">正答数</p>
+                        <p class="text-2xl sm:text-3xl font-black text-indigo-700"><span id="result-correct">0</span><span class="text-sm text-indigo-400">/20</span></p>
+                    </div>
+                    <div class="bg-emerald-50 rounded-2xl p-3.5 border border-emerald-100">
+                        <p class="text-[11px] font-bold text-emerald-600 mb-0.5">正答率</p>
+                        <p class="text-2xl sm:text-3xl font-black text-emerald-700"><span id="result-rate">0</span><span class="text-sm text-emerald-400">%</span></p>
+                    </div>
+                    <div class="bg-amber-50 rounded-2xl p-3.5 border border-amber-100">
+                        <p class="text-[11px] font-bold text-amber-600 mb-0.5">スコア</p>
+                        <p class="text-2xl sm:text-3xl font-black text-amber-700" id="result-score">0</p>
+                    </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+                    <button onclick="startQuiz()" class="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-md shadow-indigo-200 flex items-center justify-center gap-2 transition-all">
+                        <i data-lucide="rotate-cw" class="w-4 h-4"></i>
+                        同じレベルでもう一度
+                    </button>
+                    <button onclick="showScreen('start')" class="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center justify-center gap-2 transition-colors">
+                        <i data-lucide="home" class="w-4 h-4"></i>
+                        ホームに戻る
+                    </button>
+                </div>
+            </div>
+
+            <!-- 間違えた問題の改善ポイント -->
+            <div class="bg-white/95 rounded-3xl p-6 shadow-lg border border-white">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-lg font-black text-slate-800 flex items-center gap-2">
+                        <i data-lucide="lightbulb" class="w-5 h-5 text-amber-500"></i>
+                        できなかった問題の改善ポイント
+                    </h3>
+                    <span id="wrong-count-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-rose-100 text-rose-700">0問</span>
+                </div>
+                <div id="review-list" class="space-y-3">
+                    <!-- JSで生成 -->
+                </div>
+            </div>
+
+            <!-- 成長記録グラフ -->
+            <div class="bg-white/95 rounded-3xl p-6 shadow-lg border border-white">
+                <h3 class="text-base font-black text-slate-800 flex items-center gap-2 mb-4">
+                    <i data-lucide="trending-up" class="w-5 h-5 text-emerald-500"></i>
+                    これまでの成長記録（直近10回）
+                </h3>
+                <div id="result-history-container">
+                    <!-- JSでグラフと履歴を描画 -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- リセット確認モーダル（alert/confirm不使用） -->
+    <div id="reset-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl border border-slate-100 animate-pop-in">
+            <div class="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mb-4">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-lg font-black text-slate-800 mb-2">記録をリセットしますか？</h3>
+            <p class="text-xs text-slate-500 leading-relaxed mb-6">
+                これまでの挑戦履歴、スコア推移グラフ、各レベルのクリア済み単語数がすべて初期状態に戻ります。この操作は取り消せません。
+            </p>
+            <div class="flex items-center gap-2.5">
+                <button onclick="closeResetModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold transition-colors">キャンセル</button>
+                <button onclick="confirmResetAll()" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold shadow-sm transition-colors">リセットする</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- フッター -->
+    <footer class="text-center py-6 text-xs text-slate-400 font-medium">
+        SpeakFlash! — Web Speech API 対応ブラウザ（Google Chrome / Microsoft Edge）推奨
+    </footer>
+
+    <script>
+        /* =========================================================
+           1. 英単語データベース（全5レベル × 各80語 = 合計400語）
+        ========================================================= */
+        const WORD_BANK = {
+            elem5: {
+                label: "小学校5年",
+                short: "小5",
+                color: "emerald",
+                words: [
+                    { word: "apple", meaning: "りんご", ipa: "/ˈæp.əl/", kana: "アプル", tip: "最初のaは「ア」と「エ」の中間。語尾のleは舌先を上の歯裏につけて軽く「ル」。" },
+                    { word: "banana", meaning: "バナナ", ipa: "/bəˈnæn.ə/", kana: "バナナ", tip: "真ん中のnaを一番強く、口を横に広く開けて発音します。" },
+                    { word: "orange", meaning: "オレンジ", ipa: "/ˈɔːr.ɪndʒ/", kana: "オレンジ", tip: "oとrを滑らかにつなぎ、語尾のgeは強めに「ヂ」で止めます。" },
+                    { word: "peach", meaning: "もも", ipa: "/piːtʃ/", kana: "ピーチ", tip: "eaは長く「イー」。最後のchは息を弾くように「チ」で終わります。" },
+                    { word: "lemon", meaning: "レモン", ipa: "/ˈlem.ən/", kana: "レモン", tip: "最初のlは舌先を上の歯茎につけて始め、eを強めに発音します。" },
+                    { word: "melon", meaning: "メロン", ipa: "/ˈmel.ən/", kana: "メロン", tip: "真ん中のlで舌先をしっかり上の歯茎につけます。" },
+                    { word: "grape", meaning: "ぶどう", ipa: "/ɡreɪp/", kana: "グレイプ", tip: "rで舌を丸めて「グレイ」。最後のpは唇を閉じて息で止めます。" },
+                    { word: "cherry", meaning: "さくらんぼ", ipa: "/ˈtʃer.i/", kana: "チェリー", tip: "最初のcheを強く、rは舌をどこにも触れず丸めます。" },
+                    { word: "pizza", meaning: "ピザ", ipa: "/ˈpiːt.sə/", kana: "ピーツァ", tip: "zzは「ツ」の音になります。「ピーツァ」と発音すると自然です。" },
+                    { word: "bread", meaning: "パン", ipa: "/bred/", kana: "ブレッド", tip: "eaは「イー」ではなく短い「エ」。rで舌を丸めます。" },
+                    { word: "salad", meaning: "サラダ", ipa: "/ˈsæl.əd/", kana: "サラッド", tip: "最初のaは口を横に開く「エァ」。lで舌を歯茎につけます。" },
+                    { word: "water", meaning: "水", ipa: "/ˈwɔː.tər/", kana: "ウォーター", tip: "wで唇を丸めて突き出し、語尾のrは舌を軽く丸めます。" },
+                    { word: "milk", meaning: "牛乳", ipa: "/mɪlk/", kana: "ミルク", tip: "lは舌先を上の歯茎につけたまま「ゥル」と音を出してkへ移ります。" },
+                    { word: "juice", meaning: "ジュース", ipa: "/dʒuːs/", kana: "ジュース", tip: "juは唇を突き出して長く「ヂュー」、最後は息だけで「ス」。" },
+                    { word: "egg", meaning: "たまご", ipa: "/eɡ/", kana: "エッグ", tip: "最初のeははっきり「エ」。最後のgは「グ」と母音を入れず止めます。" },
+                    { word: "rice", meaning: "ごはん・米", ipa: "/raɪs/", kana: "ライス", tip: "rは舌先を浮かせて丸めます。l(lice)と間違えないよう注意！" },
+                    { word: "fish", meaning: "魚", ipa: "/fɪʃ/", kana: "フィッシュ", tip: "fは上の前歯を下唇に当てて息を出します。shは「シュ」。" },
+                    { word: "meat", meaning: "肉", ipa: "/miːt/", kana: "ミート", tip: "eaを長く「イー」と伸ばし、最後は「ト」と息で止めます。" },
+                    { word: "cake", meaning: "ケーキ", ipa: "/keɪk/", kana: "ケイク", tip: "「ケー」と伸ばさず「ケイ」と滑らせて最後のkで止めます。" },
+                    { word: "cookie", meaning: "クッキー", ipa: "/ˈkʊk.i/", kana: "クッキー", tip: "ooは短い「ウ」。最初のcuにアクセントを置きます。" },
+                    { word: "dog", meaning: "いぬ", ipa: "/dɔːɡ/", kana: "ドッグ", tip: "oは口を丸めて少し深めの「オ」。最後のgは軽く止めます。" },
+                    { word: "cat", meaning: "ねこ", ipa: "/kæt/", kana: "キャット", tip: "aは口を横に広く開けた「エァ」。最後は息だけで「トゥ」。" },
+                    { word: "bird", meaning: "とり", ipa: "/bɜːrd/", kana: "バード", tip: "irは舌を奥に丸めてこもった「アー」の音にします。" },
+                    { word: "rabbit", meaning: "うさぎ", ipa: "/ˈræb.ɪt/", kana: "ラビット", tip: "rは舌先を浮かせて丸めます。aは口を横に引く明るい音。" },
+                    { word: "panda", meaning: "パンダ", ipa: "/ˈpæn.də/", kana: "パンダ", tip: "最初のaを「エァ」に近づけ、強めに発音します。" },
+                    { word: "tiger", meaning: "トラ", ipa: "/ˈtaɪ.ɡər/", kana: "タイガー", tip: "tiを「タイ」と強く、語尾のerは軽く舌を丸めます。" },
+                    { word: "lion", meaning: "ライオン", ipa: "/ˈlaɪ.ən/", kana: "ライオン", tip: "最初のlは舌先を上の歯茎につけて始めます。" },
+                    { word: "bear", meaning: "くま", ipa: "/ber/", kana: "ベア", tip: "eaは「エア」。語尾のrで舌先を軽く丸めて余韻を残します。" },
+                    { word: "monkey", meaning: "さる", ipa: "/ˈmʌŋ.ki/", kana: "モンキー", tip: "oは短い「ア」に近い音。「マンキー」のように発音します。" },
+                    { word: "horse", meaning: "うま", ipa: "/hɔːrs/", kana: "ホース", tip: "orで舌を丸めて「オー」。最後は息だけで「ス」。" },
+                    { word: "red", meaning: "赤", ipa: "/red/", kana: "レッド", tip: "rは舌先を浮かせて丸めます。ledと区別しましょう。" },
+                    { word: "blue", meaning: "青", ipa: "/bluː/", kana: "ブルー", tip: "bの後に母音を入れず、すぐにl(舌先を歯茎)へ移ります。" },
+                    { word: "green", meaning: "緑", ipa: "/ɡriːn/", kana: "グリーン", tip: "rで舌を丸めてから「イーン」。最後は鼻に抜くn。" },
+                    { word: "yellow", meaning: "黄色", ipa: "/ˈjel.oʊ/", kana: "イエロー", tip: "「イ」ではなく「イェ」と始め、語尾は唇をすぼめて「オウ」。" },
+                    { word: "white", meaning: "白", ipa: "/waɪt/", kana: "ホワイト", tip: "最初のwで唇を丸く突き出し、大きく「ワイ」と開きます。" },
+                    { word: "black", meaning: "黒", ipa: "/blæk/", kana: "ブラック", tip: "bの直後にl。aは口を横に広く開けた「エァ」。" },
+                    { word: "pink", meaning: "ピンク", ipa: "/pɪŋk/", kana: "ピンク", tip: "nは「ング」の前の鼻音。最後のkは息で軽く止めます。" },
+                    { word: "purple", meaning: "紫", ipa: "/ˈpɜːr.pəl/", kana: "パープル", tip: "urは舌を丸めた「アー」。最後のleは舌先を歯茎につけます。" },
+                    { word: "brown", meaning: "茶色", ipa: "/braʊn/", kana: "ブラウン", tip: "rで舌を丸め、owは大きく開けてからすぼめる「アウ」。" },
+                    { word: "spring", meaning: "春", ipa: "/sprɪŋ/", kana: "スプリング", tip: "spの後に母音を入れず息だけで「スプリン」とまとめます。" },
+                    { word: "summer", meaning: "夏", ipa: "/ˈsʌm.ər/", kana: "サマー", tip: "uは口をあまり開けない短い「ア」。語尾のerで舌を丸めます。" },
+                    { word: "autumn", meaning: "秋", ipa: "/ˈɔː.təm/", kana: "オータム", tip: "auは「オー」。語尾のnは発音しません。" },
+                    { word: "winter", meaning: "冬", ipa: "/ˈwɪn.tər/", kana: "ウィンター", tip: "wで唇を丸め、語尾のterは軽く「ター」と抜きます。" },
+                    { word: "sunday", meaning: "日曜日", ipa: "/ˈsʌn.deɪ/", kana: "サンデイ", tip: "「サンデー」ではなく最後を「イ」に滑らせて「サンデイ」。" },
+                    { word: "monday", meaning: "月曜日", ipa: "/ˈmʌn.deɪ/", kana: "マンデイ", tip: "oは短い「ア」。語尾は「デイ」と二重母音で閉じます。" },
+                    { word: "friday", meaning: "金曜日", ipa: "/ˈfraɪ.deɪ/", kana: "フライデイ", tip: "fは前歯と下唇、rは舌を丸めてから「アイデイ」。" },
+                    { word: "morning", meaning: "朝", ipa: "/ˈmɔːr.nɪŋ/", kana: "モーニング", tip: "最後のgは「グ」と強く言わず鼻から息を抜く「ン」。" },
+                    { word: "night", meaning: "夜", ipa: "/naɪt/", kana: "ナイト", tip: "ghは発音しません。「ナイ」の後、息で「ト」。" },
+                    { word: "today", meaning: "今日", ipa: "/təˈdeɪ/", kana: "トゥデイ", tip: "2音節目のdayを強く「デイ」と発音します。" },
+                    { word: "school", meaning: "学校", ipa: "/skuːl/", kana: "スクール", tip: "語尾のlは舌先を上の歯茎につけたまま止めます。" },
+                    { word: "class", meaning: "クラス・授業", ipa: "/klæs/", kana: "クラス", tip: "lで舌先を歯茎につけ、aは口を横に開きます。" },
+                    { word: "music", meaning: "音楽", ipa: "/ˈmjuː.zɪk/", kana: "ミュージック", tip: "sは濁って「ズィ」。最初のmiuを強めに発音します。" },
+                    { word: "math", meaning: "算数", ipa: "/mæθ/", kana: "マス", tip: "thは舌先を上下の前歯で挟んで息だけを出します。" },
+                    { word: "art", meaning: "図工・美術", ipa: "/ɑːrt/", kana: "アート", tip: "口を縦に開いた「アー」の途中で舌先を軽く丸めます。" },
+                    { word: "book", meaning: "本", ipa: "/bʊk/", kana: "ブック", tip: "ooは「ウー」と伸ばさず短い「ウ」で止めます。" },
+                    { word: "pen", meaning: "ペン", ipa: "/pen/", kana: "ペン", tip: "pは息を強く弾き出し、eは明るく「エ」。" },
+                    { word: "pencil", meaning: "えんぴつ", ipa: "/ˈpen.səl/", kana: "ペンシル", tip: "ciは「シ」より「ス」に近い音。語尾は舌先を歯茎に。" },
+                    { word: "ruler", meaning: "定規", ipa: "/ˈruː.lər/", kana: "ルーラー", tip: "最初のr(舌を浮かせる)と真ん中のl(歯茎につける)を区別！" },
+                    { word: "desk", meaning: "机", ipa: "/desk/", kana: "デスク", tip: "語尾のskは母音を入れず息だけで「スク」。" },
+                    { word: "chair", meaning: "いす", ipa: "/tʃer/", kana: "チェア", tip: "chは「チ」、airは舌を軽く丸めた「エア」。" },
+                    { word: "window", meaning: "窓", ipa: "/ˈwɪn.doʊ/", kana: "ウィンドゥ", tip: "wで唇を丸めて始め、語尾は「オウ」とすぼめます。" },
+                    { word: "door", meaning: "ドア", ipa: "/dɔːr/", kana: "ドアー", tip: "「ドア」ではなく舌を丸めた「ドーァ」に近づけます。" },
+                    { word: "table", meaning: "テーブル", ipa: "/ˈteɪ.bəl/", kana: "テイブル", tip: "aは「テイ」。最後のleは舌先を上の歯茎に。" },
+                    { word: "soccer", meaning: "サッカー", ipa: "/ˈsɑː.kər/", kana: "サッカー", tip: "oは縦に開けた「ア」。erは舌を軽く丸めます。" },
+                    { word: "tennis", meaning: "テニス", ipa: "/ˈten.ɪs/", kana: "テニス", tip: "teを強く発音し、語尾のsは息だけで止めます。" },
+                    { word: "baseball", meaning: "野球", ipa: "/ˈbeɪs.bɔːl/", kana: "ベイスボール", tip: "aは「エイ」。語尾のllは舌先を歯茎につけて止めます。" },
+                    { word: "swim", meaning: "泳ぐ", ipa: "/swɪm/", kana: "スウィム", tip: "sの後にwで唇を丸めて「スウィ」。最後は唇を閉じてm。" },
+                    { word: "run", meaning: "走る", ipa: "/rʌn/", kana: "ラン", tip: "rは舌を浮かせて丸め、uは短い「ア」。" },
+                    { word: "jump", meaning: "ジャンプ", ipa: "/dʒʌmp/", kana: "ジャンプ", tip: "uは短い「ア」。mpは唇を閉じてから息を出します。" },
+                    { word: "sing", meaning: "歌う", ipa: "/sɪŋ/", kana: "シング", tip: "siは「シ」より「スィ」寄り。gは発音せず鼻音で終わります。" },
+                    { word: "dance", meaning: "踊る", ipa: "/dæns/", kana: "ダンス", tip: "aは口を横に広く開けた「エァ」。最後は息だけで「ス」。" },
+                    { word: "mother", meaning: "母", ipa: "/ˈmʌð.ər/", kana: "マザー", tip: "oは短い「ア」。thは舌先を歯で軽く挟んで声を震わせます。" },
+                    { word: "father", meaning: "父", ipa: "/ˈfɑː.ðər/", kana: "ファーザー", tip: "fは前歯と下唇で息を吐き、thは舌を挟んで声を出します。" },
+                    { word: "sister", meaning: "姉妹", ipa: "/ˈsɪs.tər/", kana: "シスター", tip: "siは口を横に引いた「スィ」に近い音です。" },
+                    { word: "brother", meaning: "兄弟", ipa: "/ˈbrʌð.ər/", kana: "ブラザー", tip: "rで舌を丸め、thは舌先を歯で挟んで震わせる「ザ」。" },
+                    { word: "friend", meaning: "友達", ipa: "/frend/", kana: "フレンド", tip: "f(前歯と下唇)からすぐにr(舌を丸める)へ移行します。" },
+                    { word: "family", meaning: "家族", ipa: "/ˈfæm.əl.i/", kana: "ファミリー", tip: "fは下唇を軽く噛んで息を出します。faを一番強く。" },
+                    { word: "happy", meaning: "うれしい", ipa: "/ˈhæp.i/", kana: "ハッピー", tip: "aは口を横に広く開けた「エァ」。haを強く発音します。" },
+                    { word: "hungry", meaning: "おなかがすいた", ipa: "/ˈhʌŋ.ɡri/", kana: "ハングリー", tip: "uは短い「ア」。rで舌を丸めてから「リー」。" },
+                    { word: "flower", meaning: "花", ipa: "/ˈflaʊ.ər/", kana: "フラワー", tip: "fは前歯と下唇、lは舌先を歯茎につけて「アウアー」。" }
+                ]
+            },
+            elem6: {
+                label: "小学校6年",
+                short: "小6",
+                color: "teal",
+                words: [
+                    { word: "always", meaning: "いつも", ipa: "/ˈɔːl.weɪz/", kana: "オールウェイズ", tip: "wで唇を丸め、語尾のsは濁って「ズ」と発音します。" },
+                    { word: "usually", meaning: "たいてい", ipa: "/ˈjuː.ʒu.ə.li/", kana: "ユージュアリー", tip: "真ん中のsは柔らかい「ジュ」。語尾のlyは軽く「リー」。" },
+                    { word: "often", meaning: "よく・しばしば", ipa: "/ˈɔːf.ən/", kana: "オフン", tip: "tは発音せず、f(前歯と下唇)から「ン」へつなぎます。" },
+                    { word: "sometimes", meaning: "ときどき", ipa: "/ˈsʌm.taɪmz/", kana: "サムタイムズ", tip: "oは短い「ア」。語尾のsは濁って「ズ」になります。" },
+                    { word: "never", meaning: "決して〜ない", ipa: "/ˈnev.ər/", kana: "ネヴァー", tip: "vは上の前歯を下唇に当てて声を震わせます。" },
+                    { word: "breakfast", meaning: "朝食", ipa: "/ˈbrek.fəst/", kana: "ブレックファスト", tip: "「ブレイク」ではなく短い「ブレック」。fastは軽く。" },
+                    { word: "lunch", meaning: "昼食", ipa: "/lʌntʃ/", kana: "ランチ", tip: "lで舌先を歯茎につけ、uは短い「ア」。" },
+                    { word: "dinner", meaning: "夕食", ipa: "/ˈdɪn.ər/", kana: "ディナー", tip: "最初のdiにアクセント。erは軽く舌を丸めます。" },
+                    { word: "delicious", meaning: "おいしい", ipa: "/dɪˈlɪʃ.əs/", kana: "デリシャス", tip: "2音節目のliを強く。ciは「シャ」、語尾は弱い「ス」。" },
+                    { word: "sweet", meaning: "甘い", ipa: "/swiːt/", kana: "スウィート", tip: "wで唇を丸め、eeを長く「イー」と伸ばします。" },
+                    { word: "sour", meaning: "すっぱい", ipa: "/ˈsaʊ.ər/", kana: "サワー", tip: "口を大きく開けてからすぼめる「アウ」の後で舌を丸めます。" },
+                    { word: "bitter", meaning: "にがい", ipa: "/ˈbɪt.ər/", kana: "ビター", tip: "最初のbiを強く発音。tは柔らかく流します。" },
+                    { word: "salty", meaning: "しょっぱい", ipa: "/ˈsɔːl.ti/", kana: "ソルティー", tip: "lで舌先を上の歯茎につけて「ゥル」からtiへ。" },
+                    { word: "spicy", meaning: "からい", ipa: "/ˈspaɪ.si/", kana: "スパイシー", tip: "spの後に母音を入れず「スパイ」。語尾は「スィー」。" },
+                    { word: "hospital", meaning: "病院", ipa: "/ˈhɑː.spɪ.təl/", kana: "ホスピタル", tip: "最初のhoにアクセント。tは軽く「ラ」に近く聞こえます。" },
+                    { word: "station", meaning: "駅", ipa: "/ˈsteɪ.ʃən/", kana: "ステイション", tip: "aは「エイ」。tionは弱く短く「ション」。" },
+                    { word: "library", meaning: "図書館", ipa: "/ˈlaɪ.brer.i/", kana: "ライブラリー", tip: "l(歯茎につける)とr(浮かせて丸める)が両方ある重要語。" },
+                    { word: "park", meaning: "公園", ipa: "/pɑːrk/", kana: "パーク", tip: "口を縦に開けた「アー」の途中で舌を丸めます。" },
+                    { word: "museum", meaning: "博物館", ipa: "/mjuːˈziː.əm/", kana: "ミュージアム", tip: "2音節目のseを強く「ズィー」と発音します。" },
+                    { word: "temple", meaning: "お寺", ipa: "/ˈtem.pəl/", kana: "テンプル", tip: "最初のtemを強く。語尾のleは舌先を上の歯茎に。" },
+                    { word: "shrine", meaning: "神社", ipa: "/ʃraɪn/", kana: "シュライン", tip: "shの後でr(舌を丸める)に移行します。" },
+                    { word: "castle", meaning: "お城", ipa: "/ˈkæs.əl/", kana: "キャッスル", tip: "tは発音しません。「キャッスル」と滑らかにつなげます。" },
+                    { word: "birthday", meaning: "誕生日", ipa: "/ˈbɜːrθ.deɪ/", kana: "バースデイ", tip: "thは舌先を歯で挟んで息だけを出します。「ス」に注意！" },
+                    { word: "holiday", meaning: "休日", ipa: "/ˈhɑː.lə.deɪ/", kana: "ホリデイ", tip: "hoを強く、最後は「デー」ではなく「デイ」。" },
+                    { word: "vacation", meaning: "休暇", ipa: "/veɪˈkeɪ.ʃən/", kana: "ヴァケイション", tip: "最初のvは前歯を下唇に当てて震わせます。caを強く。" },
+                    { word: "festival", meaning: "祭り", ipa: "/ˈfes.tə.vəl/", kana: "フェスティバル", tip: "f(息だけ)とv(声あり)を両方下唇で区別します。" },
+                    { word: "party", meaning: "パーティー", ipa: "/ˈpɑːr.ti/", kana: "パーティー", tip: "最初のparで舌を軽く丸めて強く発音します。" },
+                    { word: "country", meaning: "国", ipa: "/ˈkʌn.tri/", kana: "カントリー", tip: "ouは短い「ア」。trは「チュ」に近い音でつなぎます。" },
+                    { word: "world", meaning: "世界", ipa: "/wɜːrld/", kana: "ワールド", tip: "wで唇を丸め、rで舌を丸めてからlで歯茎につける難語。" },
+                    { word: "trip", meaning: "旅行", ipa: "/trɪp/", kana: "トリップ", tip: "trは「トゥリ」に近い音。最後のpは唇を閉じて止めます。" },
+                    { word: "airport", meaning: "空港", ipa: "/ˈer.pɔːrt/", kana: "エアポート", tip: "airを強く。rを2回とも舌を丸めて発音します。" },
+                    { word: "subway", meaning: "地下鉄", ipa: "/ˈsʌb.weɪ/", kana: "サブウェイ", tip: "uは短い「ア」。wayは唇を丸めて「ウェイ」。" },
+                    { word: "bicycle", meaning: "自転車", ipa: "/ˈbaɪ.sɪ.kəl/", kana: "バイシクル", tip: "biにアクセント。語尾のleは舌先を上の歯茎に。" },
+                    { word: "picture", meaning: "絵・写真", ipa: "/ˈpɪk.tʃər/", kana: "ピクチャー", tip: "kの音をしっかり出し、tureは「チャー」。" },
+                    { word: "photo", meaning: "写真", ipa: "/ˈfoʊ.toʊ/", kana: "フォト", tip: "phは「f」と同じく前歯と下唇で息を出します。" },
+                    { word: "camera", meaning: "カメラ", ipa: "/ˈkæm.rə/", kana: "カメラ", tip: "caを一番強く口を横に開けて「キャム」のように。" },
+                    { word: "mountain", meaning: "山", ipa: "/ˈmaʊn.tən/", kana: "マウンテン", tip: "ouは大きく開けてからすぼめる「アウ」。" },
+                    { word: "river", meaning: "川", ipa: "/ˈrɪv.ər/", kana: "リヴァー", tip: "rで舌を丸め、vで下唇を震わせます。" },
+                    { word: "ocean", meaning: "海", ipa: "/ˈoʊ.ʃən/", kana: "オウシャン", tip: "oは唇をすぼめる「オウ」。ceは「シャ」。" },
+                    { word: "island", meaning: "島", ipa: "/ˈaɪ.lənd/", kana: "アイランド", tip: "sは発音しません！「アイランド」と読みます。" },
+                    { word: "forest", meaning: "森", ipa: "/ˈfɔːr.ɪst/", kana: "フォレスト", tip: "fは前歯と下唇で息を吐き、rで舌を丸めます。" },
+                    { word: "vegetable", meaning: "野菜", ipa: "/ˈvedʒ.tə.bəl/", kana: "ヴェジタブル", tip: "vで下唇を震わせ、3音節でテンポよく発音します。" },
+                    { word: "carrot", meaning: "にんじん", ipa: "/ˈkær.ət/", kana: "キャロット", tip: "caを強く「キャ」。rは舌を浮かせて丸めます。" },
+                    { word: "potato", meaning: "じゃがいも", ipa: "/pəˈteɪ.toʊ/", kana: "ポテイトゥ", tip: "2音節目のtaを強く「テイ」。語尾は「トゥ」。" },
+                    { word: "tomato", meaning: "トマト", ipa: "/təˈmeɪ.toʊ/", kana: "トメイトゥ", tip: "アメリカ英語では真ん中を「メイ」と強く発音します。" },
+                    { word: "onion", meaning: "たまねぎ", ipa: "/ˈʌn.jən/", kana: "オニオン", tip: "oは短い「ア」。「アニオン」に近く聞こえます。" },
+                    { word: "favorite", meaning: "お気に入りの", ipa: "/ˈfeɪ.vər.ɪt/", kana: "フェイヴァリット", tip: "fから始まりvで下唇を震わせます。faを強く。" },
+                    { word: "subject", meaning: "教科", ipa: "/ˈsʌb.dʒɪkt/", kana: "サブジェクト", tip: "最初のsubにアクセント。最後は「クト」と息で止めます。" },
+                    { word: "science", meaning: "理科", ipa: "/ˈsaɪ.əns/", kana: "サイエンス", tip: "sciは「サイ」。語尾のceは息だけで「ス」。" },
+                    { word: "history", meaning: "歴史", ipa: "/ˈhɪs.tər.i/", kana: "ヒストリー", tip: "hiを一番強く。oはほとんど発音しません。" },
+                    { word: "english", meaning: "英語", ipa: "/ˈɪŋ.ɡlɪʃ/", kana: "イングリッシュ", tip: "lで舌先を歯茎につけ、shは唇を丸めて「シュ」。" },
+                    { word: "japanese", meaning: "日本語", ipa: "/ˌdʒæp.əˈniːz/", kana: "ジャパニーズ", tip: "一番強いのは最後のnese。sは濁って「ズ」。" },
+                    { word: "welcome", meaning: "ようこそ", ipa: "/ˈwel.kəm/", kana: "ウェルカム", tip: "wで唇を丸めて「ウェル」。comeは弱く「カム」。" },
+                    { word: "popular", meaning: "人気のある", ipa: "/ˈpɑː.pjə.lər/", kana: "ポピュラー", tip: "最初のpoを強く発音。語尾は舌を丸めた「ラー」。" },
+                    { word: "culture", meaning: "文化", ipa: "/ˈkʌl.tʃər/", kana: "カルチャー", tip: "uは短い「ア」。lで舌を歯茎につけてから「チャー」。" },
+                    { word: "future", meaning: "未来", ipa: "/ˈfjuː.tʃər/", kana: "フューチャー", tip: "fは前歯と下唇で息を吐き、yuと伸ばします。" },
+                    { word: "dream", meaning: "夢", ipa: "/driːm/", kana: "ドリーム", tip: "rで舌を丸めてから長く「イー」。最後は唇を閉じてm。" },
+                    { word: "doctor", meaning: "医者", ipa: "/ˈdɑːk.tər/", kana: "ドクター", tip: "最初のoは縦に開けた「ア」。erは舌を軽く丸めます。" },
+                    { word: "teacher", meaning: "先生", ipa: "/ˈtiː.tʃər/", kana: "ティーチャー", tip: "teaを長く「ティー」。cherは軽く「チャー」。" },
+                    { word: "pilot", meaning: "パイロット", ipa: "/ˈpaɪ.lət/", kana: "パイロット", tip: "piを「パイ」と強く。lは舌先を上の歯茎に。" },
+                    { word: "baker", meaning: "パン屋", ipa: "/ˈbeɪ.kər/", kana: "ベイカー", tip: "aは「エイ」。語尾のerは軽く舌を丸めます。" },
+                    { word: "artist", meaning: "芸術家", ipa: "/ˈɑːr.tɪst/", kana: "アーティスト", tip: "arで舌を丸め、語尾のstは母音を入れず息で止めます。" },
+                    { word: "singer", meaning: "歌手", ipa: "/ˈsɪŋ.ər/", kana: "シンガー", tip: "gは強く「ガ」と言わず鼻音の「ン」から「アー」へ。" },
+                    { word: "evening", meaning: "夕方・晩", ipa: "/ˈiːv.nɪŋ/", kana: "イヴニング", tip: "vは前歯を下唇に当てて震わせます。最後は鼻音。" },
+                    { word: "weather", meaning: "天気", ipa: "/ˈweð.ər/", kana: "ウェザー", tip: "wで唇を丸め、thは舌先を歯で挟んで震わせる「ザ」。" },
+                    { word: "sunny", meaning: "晴れ", ipa: "/ˈsʌn.i/", kana: "サニー", tip: "uは短い「ア」。明るく「サニー」と発音します。" },
+                    { word: "rainy", meaning: "雨", ipa: "/ˈreɪ.ni/", kana: "レイニー", tip: "rは舌先を浮かせて丸めます。aiは「エイ」。" },
+                    { word: "cloudy", meaning: "くもり", ipa: "/ˈklaʊ.di/", kana: "クラウディ", tip: "lは舌先を歯茎に。ouは大きく開けてすぼめる「アウ」。" },
+                    { word: "windy", meaning: "風が強い", ipa: "/ˈwɪn.di/", kana: "ウィンディ", tip: "wで唇を丸く突き出して始めます。" },
+                    { word: "snowy", meaning: "雪", ipa: "/ˈsnoʊ.i/", kana: "スノウイ", tip: "snの後に母音を入れず息だけで「スノウ」。" },
+                    { word: "memory", meaning: "思い出", ipa: "/ˈmem.ər.i/", kana: "メモリー", tip: "最初のmeを一番強く、真ん中は軽く流します。" },
+                    { word: "enjoy", meaning: "楽しむ", ipa: "/ɪnˈdʒɔɪ/", kana: "エンジョイ", tip: "2音節目のjoyを一番強く発音します。" },
+                    { word: "study", meaning: "勉強する", ipa: "/ˈstʌd.i/", kana: "スタディ", tip: "uは短い「ア」。stは息だけで「スト」と言わないよう注意。" },
+                    { word: "visit", meaning: "訪れる", ipa: "/ˈvɪz.ɪt/", kana: "ヴィジット", tip: "vで下唇を震わせ、sは濁って「ズィ」。" },
+                    { word: "watch", meaning: "見る・腕時計", ipa: "/wɑːtʃ/", kana: "ウォッチ", tip: "wで唇を丸めて突き出し、chは息を弾きます。" },
+                    { word: "clean", meaning: "掃除する", ipa: "/kliːn/", kana: "クリーン", tip: "lで舌先を歯茎につけ、eaは長く「イー」。" },
+                    { word: "cook", meaning: "料理する", ipa: "/kʊk/", kana: "クック", tip: "ooは短い「ウ」。「クーク」と伸ばさないよう注意。" },
+                    { word: "play", meaning: "遊ぶ・演奏する", ipa: "/pleɪ/", kana: "プレイ", tip: "pの直後にl(舌先を歯茎)。ayは「エイ」。" },
+                    { word: "speak", meaning: "話す", ipa: "/spiːk/", kana: "スピーク", tip: "spの後に母音を入れず、eaを長く「イー」。" },
+                    { word: "listen", meaning: "聴く", ipa: "/ˈlɪs.ən/", kana: "リッスン", tip: "tは発音しません！lで舌先を歯茎につけて始めます。" }
+                ]
+            },
+            jh1: {
+                label: "中学校1年",
+                short: "中1",
+                color: "blue",
+                words: [
+                    { word: "important", meaning: "重要な", ipa: "/ɪmˈpɔːr.tənt/", kana: "インポータント", tip: "2音節目のporを強く。rをしっかり丸めて「ポー」。" },
+                    { word: "interesting", meaning: "興味深い", ipa: "/ˈɪn.trə.stɪŋ/", kana: "イントレスティング", tip: "最初のinを一番強く。長く「インタレスティング」と言わないよう注意。" },
+                    { word: "practice", meaning: "練習する", ipa: "/ˈpræk.tɪs/", kana: "プラクティス", tip: "prをまとめ、aは口を横に広く開けた「エァ」。" },
+                    { word: "because", meaning: "なぜなら", ipa: "/bɪˈkɔːz/", kana: "ビコーズ", tip: "2音節目のcauにアクセント。語尾は濁って「ズ」。" },
+                    { word: "beautiful", meaning: "美しい", ipa: "/ˈbjuː.tə.fəl/", kana: "ビューティフル", tip: "最初のbeauを長く強く。fは前歯と下唇で息を吐きます。" },
+                    { word: "language", meaning: "言語", ipa: "/ˈlæŋ.ɡwɪdʒ/", kana: "ランゲージ", tip: "lで舌先を歯茎に。guは「グウィ」と滑らかに。" },
+                    { word: "calendar", meaning: "カレンダー", ipa: "/ˈkæl.ən.dər/", kana: "カレンダー", tip: "最初のcaにアクセント。語尾のdarは弱く舌を丸めます。" },
+                    { word: "daughter", meaning: "娘", ipa: "/ˈdɔː.tər/", kana: "ドーター", tip: "ghは発音しません。aughを口を丸めて「ドー」。" },
+                    { word: "exercise", meaning: "運動・練習", ipa: "/ˈek.sər.saɪz/", kana: "エクササイズ", tip: "最初のexを強く。最後のseは濁って「ズ」。" },
+                    { word: "together", meaning: "一緒に", ipa: "/təˈɡeð.ər/", kana: "トゥゲザー", tip: "2音節目のgeが最強。thは舌先を歯で挟んで声を出します。" },
+                    { word: "tomorrow", meaning: "明日", ipa: "/təˈmɑːr.oʊ/", kana: "トゥモロウ", tip: "moを一番強く。rは舌を浮かせて丸め、最後は「オウ」。" },
+                    { word: "yesterday", meaning: "昨日", ipa: "/ˈjes.tər.deɪ/", kana: "イエスタデイ", tip: "最初のyesを強く。語尾は「デー」ではなく「デイ」。" },
+                    { word: "umbrella", meaning: "傘", ipa: "/ʌmˈbrel.ə/", kana: "アンブレラ", tip: "2音節目のbreにアクセント。rの後にlが来ます。" },
+                    { word: "dictionary", meaning: "辞書", ipa: "/ˈdɪk.ʃən.er.i/", kana: "ディクショナリー", tip: "最初のdicを強く発音。tioは軽く「ショ」。" },
+                    { word: "restaurant", meaning: "レストラン", ipa: "/ˈres.tər.ɑːnt/", kana: "レストラン", tip: "アクセントは先頭のres。rは舌を丸めて発音。" },
+                    { word: "remember", meaning: "覚えている", ipa: "/rɪˈmem.bər/", kana: "リメンバー", tip: "2音節目のmemを最強。最初のrは舌を丸めて開始。" },
+                    { word: "magazine", meaning: "雑誌", ipa: "/ˈmæɡ.ə.ziːn/", kana: "マガジン", tip: "語尾のineは「アイン」ではなく長く「イーン」。" },
+                    { word: "message", meaning: "メッセージ", ipa: "/ˈmes.ɪdʒ/", kana: "メッセージ", tip: "最初のmesを強く。語尾のageは弱く「イッジ」。" },
+                    { word: "neighbor", meaning: "近所の人", ipa: "/ˈneɪ.bər/", kana: "ネイバー", tip: "eighは「エイ」。語尾のborは軽く舌を丸めます。" },
+                    { word: "question", meaning: "質問", ipa: "/ˈkwes.tʃən/", kana: "クエスチョン", tip: "quは唇を丸めて「クウェ」。tionはここでは「チョン」。" },
+                    { word: "present", meaning: "贈り物", ipa: "/ˈprez.ənt/", kana: "プレゼント", tip: "sは濁って「ズ」。最初のpreを強く発音します。" },
+                    { word: "already", meaning: "すでに", ipa: "/ɔːlˈred.i/", kana: "オールレディ", tip: "lの直後にrが来ます。2音節目のredを最強に。" },
+                    { word: "different", meaning: "異なる", ipa: "/ˈdɪf.ər.ənt/", kana: "ディファレント", tip: "fは前歯と下唇。rは舌を丸めます。最初のdifを強く。" },
+                    { word: "example", meaning: "例", ipa: "/ɪɡˈzæm.pəl/", kana: "イグザンプル", tip: "xは「グズ」と濁り、zamを口を横に広げて最強に。" },
+                    { word: "thousand", meaning: "1000", ipa: "/ˈθaʊ.zənd/", kana: "サウザンド", tip: "thは舌先を歯で挟んで息を吐きます。sは濁って「ザ」。" },
+                    { word: "hundred", meaning: "100", ipa: "/ˈhʌn.drəd/", kana: "ハンドレッド", tip: "uは短い「ア」。rで舌を丸めてから「エッド」。" },
+                    { word: "million", meaning: "100万", ipa: "/ˈmɪl.jən/", kana: "ミリオン", tip: "lで舌先を歯茎につけてから「ヨン」。" },
+                    { word: "morning", meaning: "朝", ipa: "/ˈmɔːr.nɪŋ/", kana: "モーニング", tip: "orで舌を丸め、最後は鼻に抜く「ン」。" },
+                    { word: "afternoon", meaning: "午後", ipa: "/ˌæf.tərˈnuːn/", kana: "アフタヌーン", tip: "最後のnoonを一番強く長く発音します。" },
+                    { word: "midnight", meaning: "真夜中", ipa: "/ˈmɪd.naɪt/", kana: "ミッドナイト", tip: "ghは発音しません。最後のtは息だけで止めます。" },
+                    { word: "weekend", meaning: "週末", ipa: "/ˈwiːk.end/", kana: "ウィークエンド", tip: "wで唇を丸めて長く「ウィー」。" },
+                    { word: "weekday", meaning: "平日", ipa: "/ˈwiːk.deɪ/", kana: "ウィークデイ", tip: "語尾のayは「デー」ではなく「デイ」と閉じます。" },
+                    { word: "minute", meaning: "分", ipa: "/ˈmɪn.ɪt/", kana: "ミニット", tip: "miを強く。uteは「ユート」ではなく弱く「イット」。" },
+                    { word: "second", meaning: "秒・2番目", ipa: "/ˈsek.ənd/", kana: "セカンド", tip: "最初のseを強く。oは曖昧な「ア」。" },
+                    { word: "answer", meaning: "答える", ipa: "/ˈæn.sər/", kana: "アンサー", tip: "wは発音しません！最初のaを口を横に開けて発音。" },
+                    { word: "listen", meaning: "聴く", ipa: "/ˈlɪs.ən/", kana: "リッスン", tip: "tは黙字です。lで舌先を歯茎につけます。" },
+                    { word: "write", meaning: "書く", ipa: "/raɪt/", kana: "ライト", tip: "wは発音せず、rで舌を丸めて始めます。" },
+                    { word: "read", meaning: "読む", ipa: "/riːd/", kana: "リード", tip: "rは舌を浮かせて丸めます。leadと区別！" },
+                    { word: "study", meaning: "勉強する", ipa: "/ˈstʌd.i/", kana: "スタディ", tip: "stは息だけで始め、uは短い「ア」。" },
+                    { word: "learn", meaning: "学ぶ", ipa: "/lɜːrn/", kana: "ラーン", tip: "l(歯茎につける)の直後にr(丸める)へ移行。" },
+                    { word: "teach", meaning: "教える", ipa: "/tiːtʃ/", kana: "ティーチ", tip: "eaを長く「イー」。最後は息を弾く「チ」。" },
+                    { word: "begin", meaning: "始める", ipa: "/bɪˈɡɪn/", kana: "ビギン", tip: "2音節目のginを一番強く発音します。" },
+                    { word: "finish", meaning: "終える", ipa: "/ˈfɪn.ɪʃ/", kana: "フィニッシュ", tip: "fは前歯と下唇で息を吐き、fiを強く。" },
+                    { word: "change", meaning: "変える", ipa: "/tʃeɪndʒ/", kana: "チェンジ", tip: "aは「エイ」。「チェインジ」のように滑らかに。" },
+                    { word: "choose", meaning: "選ぶ", ipa: "/tʃuːz/", kana: "チューズ", tip: "ooを長く「ウー」。語尾のseは濁って「ズ」。" },
+                    { word: "arrive", meaning: "到着する", ipa: "/əˈraɪv/", kana: "アライヴ", tip: "2音節目のriveを強く。vで下唇を震わせます。" },
+                    { word: "leave", meaning: "出発する・去る", ipa: "/liːv/", kana: "リーヴ", tip: "lで舌を歯茎につけ、vで下唇を震わせます。" },
+                    { word: "borrow", meaning: "借りる", ipa: "/ˈbɑːr.oʊ/", kana: "ボロウ", tip: "最初のboを強く。rで舌を丸めてから「オウ」。" },
+                    { word: "collect", meaning: "集める", ipa: "/kəˈlekt/", kana: "コレクト", tip: "2音節目のlectを強く。lで舌先を歯茎に。" },
+                    { word: "decide", meaning: "決める", ipa: "/dɪˈsaɪd/", kana: "ディサイド", tip: "2音節目のcideを強く「サイド」。" },
+                    { word: "forget", meaning: "忘れる", ipa: "/fərˈɡet/", kana: "フォゲット", tip: "fは前歯と下唇。2音節目のgetを強く。" },
+                    { word: "happen", meaning: "起こる", ipa: "/ˈhæp.ən/", kana: "ハプン", tip: "aは口を横に開けた「エァ」。hapを強く。" },
+                    { word: "invite", meaning: "招待する", ipa: "/ɪnˈvaɪt/", kana: "インヴァイト", tip: "2音節目のviteを強く。vで下唇を震わせます。" },
+                    { word: "join", meaning: "参加する", ipa: "/dʒɔɪn/", kana: "ジョイン", tip: "oiはしっかり「オイ」。最後は舌先を歯茎につけるn。" },
+                    { word: "laugh", meaning: "笑う", ipa: "/læf/", kana: "ラフ", tip: "ghは「f」の音！前歯を下唇に当てて息を吐きます。" },
+                    { word: "matter", meaning: "問題", ipa: "/ˈmæt.ər/", kana: "マター", tip: "aは口を横に開けた「エァ」。erは軽く舌を丸めます。" },
+                    { word: "order", meaning: "注文する", ipa: "/ˈɔːr.dər/", kana: "オーダー", tip: "rを2回とも軽く丸めて英語らしい響きに。" },
+                    { word: "paint", meaning: "絵を描く", ipa: "/peɪnt/", kana: "ペイント", tip: "aiは「エイ」。語尾のntは息で止めます。" },
+                    { word: "quiet", meaning: "静かな", ipa: "/ˈkwaɪ.ət/", kana: "クワイエット", tip: "quで唇を丸めて「クワイ」。" },
+                    { word: "really", meaning: "本当に", ipa: "/ˈriː.ə.li/", kana: "リアリー", tip: "最初のr(浮かせる)と真ん中のl(歯茎につける)を意識。" },
+                    { word: "season", meaning: "季節", ipa: "/ˈsiː.zən/", kana: "シーズン", tip: "eaを長く「イー」。sは濁って「ズ」。" },
+                    { word: "special", meaning: "特別な", ipa: "/ˈspeʃ.əl/", kana: "スペシャル", tip: "ciは「シャ」に近い音。speを強く。" },
+                    { word: "ticket", meaning: "切符", ipa: "/ˈtɪk.ɪt/", kana: "ティケット", tip: "最初のtiを強く。etは弱く「イット」。" },
+                    { word: "travel", meaning: "旅行する", ipa: "/ˈtræv.əl/", kana: "トラヴェル", tip: "trの後でv(下唇を震わせる)。lで舌先を歯茎に。" },
+                    { word: "useful", meaning: "役に立つ", ipa: "/ˈjuːs.fəl/", kana: "ユースフル", tip: "sは濁らず「ス」。fは前歯と下唇で息を吐きます。" },
+                    { word: "wallet", meaning: "財布", ipa: "/ˈwɑː.lɪt/", kana: "ウォレット", tip: "wで唇を丸めて突き出し、lで舌先を歯茎に。" },
+                    { word: "wrong", meaning: "間違った", ipa: "/rɔːŋ/", kana: "ロング", tip: "wは発音しません！rで舌を丸めて始めます。" },
+                    { word: "young", meaning: "若い", ipa: "/jʌŋ/", kana: "ヤング", tip: "ouは短い「ア」。最後は鼻音の「ン」。" },
+                    { word: "zero", meaning: "ゼロ", ipa: "/ˈzɪr.oʊ/", kana: "ズィーロウ", tip: "最初のzを強く震わせてからrで舌を丸めます。" },
+                    { word: "famous", meaning: "有名な", ipa: "/ˈfeɪ.məs/", kana: "フェイマス", tip: "fは前歯と下唇。faを強く「フェイ」。" },
+                    { word: "famous", meaning: "有名な", ipa: "/ˈfeɪ.məs/", kana: "フェイマス", tip: "faにアクセントを置き、ousは弱く「マス」。" },
+                    { word: "fresh", meaning: "新鮮な", ipa: "/freʃ/", kana: "フレッシュ", tip: "fからすぐにr(舌を丸める)へ移行します。" },
+                    { word: "future", meaning: "未来", ipa: "/ˈfjuː.tʃər/", kana: "フューチャー", tip: "fは前歯と下唇で息を吐き、yuと伸ばします。" },
+                    { word: "ground", meaning: "地面", ipa: "/ɡraʊnd/", kana: "グラウンド", tip: "rで舌を丸め、ouは大きく開けてすぼめる「アウ」。" },
+                    { word: "health", meaning: "健康", ipa: "/helθ/", kana: "ヘルス", tip: "thは舌先を歯で挟んで息だけを出します。" },
+                    { word: "island", meaning: "島", ipa: "/ˈaɪ.lənd/", kana: "アイランド", tip: "sは発音しません！「アイランド」と読みます。" },
+                    { word: "kitchen", meaning: "台所", ipa: "/ˈkɪtʃ.ən/", kana: "キッチン", tip: "最初のkitを強く。chenは軽く「チン」。" },
+                    { word: "lesson", meaning: "授業", ipa: "/ˈles.ən/", kana: "レッスン", tip: "lで舌先を歯茎につけ、leを強く発音します。" },
+                    { word: "mirror", meaning: "鏡", ipa: "/ˈmɪr.ər/", kana: "ミラー", tip: "rrとrで舌を丸めて発音します。" },
+                    { word: "museum", meaning: "博物館", ipa: "/mjuːˈziː.əm/", kana: "ミュージアム", tip: "真ん中の「ズィー」に一番強いアクセント。" }
+                ].slice(0, 80)
+            },
+            jh2: {
+                label: "中学校2年",
+                short: "中2",
+                color: "indigo",
+                words: [
+                    { word: "experience", meaning: "経験", ipa: "/ɪkˈspɪr.i.əns/", kana: "エクスペリエンス", tip: "2音節目のpeを強く。rで舌を丸め最後は「ス」。" },
+                    { word: "environment", meaning: "環境", ipa: "/ɪnˈvaɪ.rən.mənt/", kana: "エンヴァイロメント", tip: "viにアクセント。vで下唇を震わせます。" },
+                    { word: "comfortable", meaning: "快適な", ipa: "/ˈkʌm.fər.tə.bəl/", kana: "コンフォタブル", tip: "最初のcomを強く「カムフタブル」と短く言います。" },
+                    { word: "dangerous", meaning: "危険な", ipa: "/ˈdeɪn.dʒər.əs/", kana: "デンジャラス", tip: "danを「デイン」と強く。gerは弱く「ジャ」。" },
+                    { word: "understand", meaning: "理解する", ipa: "/ˌʌn.dərˈstænd/", kana: "アンダスタンド", tip: "最後のstandが最強。口を横に広げて発音。" },
+                    { word: "introduce", meaning: "紹介する", ipa: "/ˌɪn.trəˈduːs/", kana: "イントロデュース", tip: "アクセントは最後のduce。ceは息だけで「ス」。" },
+                    { word: "information", meaning: "情報", ipa: "/ˌɪn.fərˈmeɪ.ʃən/", kana: "インフォメイション", tip: "maを強く「メイ」。fは前歯と下唇を意識。" },
+                    { word: "adventure", meaning: "冒険", ipa: "/ədˈven.tʃər/", kana: "アドベンチャー", tip: "2音節目のvenを強く。vの発音をしっかり。" },
+                    { word: "certainly", meaning: "確かに", ipa: "/ˈsɜːr.tən.li/", kana: "サートゥンリー", tip: "最初のcerを強く舌を丸めて「サー」。" },
+                    { word: "direction", meaning: "方向", ipa: "/dəˈrek.ʃən/", kana: "ディレクション", tip: "2音節目のrecを強く。rは舌を丸めます。" },
+                    { word: "electricity", meaning: "電気", ipa: "/ɪˌlekˈtrɪs.ə.ti/", kana: "エレクトリシティ", tip: "長い単語ですが「トリ」に一番強いアクセント。" },
+                    { word: "government", meaning: "政府", ipa: "/ˈɡʌv.ərn.mənt/", kana: "ガヴァメント", tip: "最初のgovを強く。vで下唇を震わせます。" },
+                    { word: "impossible", meaning: "不可能な", ipa: "/ɪmˈpɑː.sə.bəl/", kana: "インポッシブル", tip: "posにアクセント。語尾のbleは舌先を歯茎に。" },
+                    { word: "necessary", meaning: "必要な", ipa: "/ˈnes.ə.ser.i/", kana: "ネセサリー", tip: "最初のneを強く。cとsは鋭い「ス」の音。" },
+                    { word: "especially", meaning: "特に", ipa: "/ɪˈspeʃ.əl.i/", kana: "エスペシャリー", tip: "2音節目のspeを強く。ciは「シャ」。" },
+                    { word: "probably", meaning: "おそらく", ipa: "/ˈprɑː.bə.bli/", kana: "プロバブリー", tip: "最初のproを強く「プラ」に近い音で。" },
+                    { word: "situation", meaning: "状況", ipa: "/ˌsɪtʃ.uˈeɪ.ʃən/", kana: "シチュエイション", tip: "「エイ」に一番強いアクセント。" },
+                    { word: "technology", meaning: "科学技術", ipa: "/tekˈnɑː.lə.dʒi/", kana: "テクノロジー", tip: "2音節目のnoにアクセント。chは「ク」。" },
+                    { word: "volunteer", meaning: "ボランティア", ipa: "/ˌvɑː.lənˈtɪr/", kana: "ヴォランティア", tip: "アクセントは最後のteer。vで下唇を震わせます。" },
+                    { word: "excellent", meaning: "素晴らしい", ipa: "/ˈek.səl.ənt/", kana: "エクセレント", tip: "最初のexを強く。lで舌先を上の歯茎に。" },
+                    { word: "celebrate", meaning: "祝う", ipa: "/ˈsel.ə.breɪt/", kana: "セレブレイト", tip: "最初のceを強く。rで舌を丸めてから「エイト」。" },
+                    { word: "communication", meaning: "伝達", ipa: "/kəˌmjuː.nəˈkeɪ.ʃən/", kana: "コミュニケーション", tip: "caの「ケイ」が一番強いアクセント。" },
+                    { word: "scientist", meaning: "科学者", ipa: "/ˈsaɪ.ən.tɪst/", kana: "サイエンティスト", tip: "sciを強く「サイ」。stは息で止めます。" },
+                    { word: "accident", meaning: "事故", ipa: "/ˈæk.sə.dənt/", kana: "アクシデント", tip: "最初のacを強く。口を横に開けて「エァク」。" },
+                    { word: "agree", meaning: "賛成する", ipa: "/əˈɡriː/", kana: "アグリー", tip: "2音節目のgreeを強く。rで舌を丸めます。" },
+                    { word: "allow", meaning: "許可する", ipa: "/əˈlaʊ/", kana: "アラウ", tip: "lで舌先を歯茎につけ、ouは「アウ」。" },
+                    { word: "alone", meaning: "ひとりで", ipa: "/əˈloʊn/", kana: "アロウヌ", tip: "2音節目のloneを強く。lで舌先を歯茎に。" },
+                    { word: "amazing", meaning: "驚くべき", ipa: "/əˈmeɪ.zɪŋ/", kana: "アメイジング", tip: "2音節目のmaを強く「メイ」。zは濁ります。" },
+                    { word: "amount", meaning: "量・額", ipa: "/əˈmaʊnt/", kana: "アマウント", tip: "ouを大きく開けてからすぼめる「アウ」。" },
+                    { word: "ancient", meaning: "古代の", ipa: "/ˈeɪn.ʃənt/", kana: "エインシェント", tip: "最初を「エイン」と強く。ciは「シェ」。" },
+                    { word: "appear", meaning: "現れる", ipa: "/əˈpɪr/", kana: "アピア", tip: "2音節目のpearを強く。rで舌を軽く丸めます。" },
+                    { word: "article", meaning: "記事", ipa: "/ˈɑːr.tɪ.kəl/", kana: "アーティクル", tip: "最初のarを強く。語尾のleは舌先を歯茎に。" },
+                    { word: "attention", meaning: "注意", ipa: "/əˈten.ʃən/", kana: "アテンション", tip: "2音節目のtenを一番強く発音します。" },
+                    { word: "audience", meaning: "観客", ipa: "/ˈɔː.di.əns/", kana: "オーディエンス", tip: "auを強く「オー」。最後は息だけで「ス」。" },
+                    { word: "average", meaning: "平均", ipa: "/ˈæv.ər.ɪdʒ/", kana: "アヴェリッジ", tip: "最初のaを強く。vで下唇を震わせます。" },
+                    { word: "balance", meaning: "バランス", ipa: "/ˈbæl.əns/", kana: "バランス", tip: "最初のbaを強く。lで舌先を歯茎につけます。" },
+                    { word: "behavior", meaning: "行動", ipa: "/bɪˈheɪ.vjər/", kana: "ビヘイヴィア", tip: "2音節目のhaを強く「ヘイ」。vで下唇を震わせます。" },
+                    { word: "believe", meaning: "信じる", ipa: "/bɪˈliːv/", kana: "ビリーヴ", tip: "lで舌を歯茎に。vは下唇を震わせて止めます。" },
+                    { word: "benefit", meaning: "利益", ipa: "/ˈben.ə.fɪt/", kana: "ベネフィット", tip: "最初のbeを強く。fは前歯と下唇で息を吐きます。" },
+                    { word: "billion", meaning: "10億", ipa: "/ˈbɪl.jən/", kana: "ビリオン", tip: "lで舌先を上の歯茎につけてから「ヨン」。" },
+                    { word: "brave", meaning: "勇敢な", ipa: "/breɪv/", kana: "ブレイヴ", tip: "rで舌を丸め、vは下唇を震わせます。" },
+                    { word: "bright", meaning: "明るい", ipa: "/braɪt/", kana: "ブライト", tip: "rで舌を丸め、ghは発音しません。" },
+                    { word: "century", meaning: "世紀", ipa: "/ˈsen.tʃər.i/", kana: "センチュリー", tip: "最初のcenを強く。tuは軽く「チュ」。" },
+                    { word: "challenge", meaning: "挑戦", ipa: "/ˈtʃæl.ɪndʒ/", kana: "チャレンジ", tip: "最初のchaを強く。lで舌先を歯茎につけます。" },
+                    { word: "chance", meaning: "機会", ipa: "/tʃæns/", kana: "チャンス", tip: "aは口を横に開けた「エァ」。最後は息で「ス」。" },
+                    { word: "character", meaning: "性格・文字", ipa: "/ˈkær.ək.tər/", kana: "キャラクター", tip: "chは「ク」の音。最初のcaを強く発音。" },
+                    { word: "climate", meaning: "気候", ipa: "/ˈklaɪ.mət/", kana: "クライメット", tip: "lで舌先を歯茎に。mateは弱く「メット」。" },
+                    { word: "common", meaning: "共通の", ipa: "/ˈkɑː.mən/", kana: "コモン", tip: "最初のoは縦に開けた「ア」に近い音。" },
+                    { word: "compare", meaning: "比較する", ipa: "/kəmˈper/", kana: "コンペア", tip: "2音節目のpareを強く。rで舌を軽く丸めます。" },
+                    { word: "complete", meaning: "完成させる", ipa: "/kəmˈpliːt/", kana: "コンプリート", tip: "2音節目のpleteを強く。lで舌先を歯茎に。" },
+                    { word: "condition", meaning: "状態", ipa: "/kənˈdɪʃ.ən/", kana: "コンディション", tip: "2音節目のdiを強く。tionは軽く「ション」。" },
+                    { word: "connect", meaning: "つなぐ", ipa: "/kəˈnekt/", kana: "コネクト", tip: "2音節目のnectを強く発音します。" },
+                    { word: "consider", meaning: "考慮する", ipa: "/kənˈsɪd.ər/", kana: "コンシダー", tip: "2音節目のsiを強く。sは「スィ」に近い音。" },
+                    { word: "continue", meaning: "続ける", ipa: "/kənˈtɪn.juː/", kana: "コンティニュー", tip: "2音節目のtinを強く発音します。" },
+                    { word: "control", meaning: "制御する", ipa: "/kənˈtroʊl/", kana: "コントロウル", tip: "2音節目のtrolを強く。語尾は舌先を歯茎に。" },
+                    { word: "create", meaning: "創造する", ipa: "/kriˈeɪt/", kana: "クリエイト", tip: "rで舌を丸め、2音節目のaを「エイ」と強く。" },
+                    { word: "custom", meaning: "習慣", ipa: "/ˈkʌs.təm/", kana: "カスタム", tip: "最初のuは短い「ア」。cusを強く発音。" },
+                    { word: "customer", meaning: "顧客", ipa: "/ˈkʌs.tə.mər/", kana: "カスタマー", tip: "最初のcusを強く。語尾のerは舌を軽く丸めます。" },
+                    { word: "damage", meaning: "損害", ipa: "/ˈdæm.ɪdʒ/", kana: "ダメージ", tip: "最初のdaを口を横に開けて強く発音。" },
+                    { word: "degree", meaning: "度・程度", ipa: "/dɪˈɡriː/", kana: "ディグリー", tip: "2音節目のgreeを強く長く発音します。" },
+                    { word: "describe", meaning: "描写する", ipa: "/dɪˈskraɪb/", kana: "ディスクライブ", tip: "2音節目のscribeを強く。rで舌を丸めます。" },
+                    { word: "desert", meaning: "砂漠", ipa: "/ˈdez.ərt/", kana: "デザート", tip: "最初のdeを強く。sは濁って「ズ」。" },
+                    { word: "design", meaning: "設計する", ipa: "/dɪˈzaɪn/", kana: "デザイン", tip: "gは発音しません。sは濁って「ザ」。" },
+                    { word: "destroy", meaning: "破壊する", ipa: "/dɪˈstrɔɪ/", kana: "ディストロイ", tip: "2音節目のstroyを強く。rで舌を丸めます。" },
+                    { word: "detail", meaning: "詳細", ipa: "/ˈdiː.teɪl/", kana: "ディテイル", tip: "最初のdeを長く「ディー」。語尾のlは歯茎に。" },
+                    { word: "develop", meaning: "発展させる", ipa: "/dɪˈvel.əp/", kana: "ディヴェロップ", tip: "2音節目のvelを強く。vで下唇を震わせます。" },
+                    { word: "discover", meaning: "発見する", ipa: "/dɪˈskʌv.ər/", kana: "ディスカヴァー", tip: "2音節目のcovを強く。vで下唇を震わせます。" },
+                    { word: "discuss", meaning: "議論する", ipa: "/dɪˈskʌs/", kana: "ディスカス", tip: "2音節目のcussを強く。uは短い「ア」。" },
+                    { word: "disease", meaning: "病気", ipa: "/dɪˈziːz/", kana: "ディズィーズ", tip: "sが2回とも濁って「ズ」の音になります。" },
+                    { word: "distance", meaning: "距離", ipa: "/ˈdɪs.təns/", kana: "ディスタンス", tip: "最初のdisを強く。語尾は息だけで「ス」。" },
+                    { word: "education", meaning: "教育", ipa: "/ˌedʒ.uˈkeɪ.ʃən/", kana: "エデュケイション", tip: "caの「ケイ」に一番強いアクセント。" },
+                    { word: "effect", meaning: "効果", ipa: "/ɪˈfekt/", kana: "イフェクト", tip: "2音節目のfectを強く。fは前歯と下唇。" },
+                    { word: "effort", meaning: "努力", ipa: "/ˈef.ərt/", kana: "エフォート", tip: "最初のefを強く。fは前歯と下唇で息を吐きます。" },
+                    { word: "energy", meaning: "エネルギー", ipa: "/ˈen.ər.dʒi/", kana: "エナジー", tip: "最初のenを強く。「エナジー」のように発音。" },
+                    { word: "engineer", meaning: "技術者", ipa: "/ˌen.dʒəˈnɪr/", kana: "エンジニア", tip: "アクセントは最後のneer。rで舌を丸めます。" },
+                    { word: "equal", meaning: "等しい", ipa: "/ˈiː.kwəl/", kana: "イークォル", tip: "最初のeを長く「イー」。lで舌先を歯茎に。" },
+                    { word: "event", meaning: "出来事", ipa: "/ɪˈvent/", kana: "イヴェント", tip: "2音節目のventを強く。vで下唇を震わせます。" },
+                    { word: "expect", meaning: "期待する", ipa: "/ɪkˈspekt/", kana: "エクスペクト", tip: "2音節目のpectを強く発音します。" },
+                    { word: "explain", meaning: "説明する", ipa: "/ɪkˈspleɪn/", kana: "エクスプレイン", tip: "2音節目のplainを強く。lで舌先を歯茎に。" },
+                    { word: "express", meaning: "表現する", ipa: "/ɪkˈspres/", kana: "エクスプレス", tip: "2音節目のpressを強く。rで舌を丸めます。" }
+                ]
+            },
+            jh3: {
+                label: "中学校3年",
+                short: "中3",
+                color: "violet",
+                words: [
+                    { word: "responsibility", meaning: "責任", ipa: "/rɪˌspɑːn.səˈbɪl.ə.ti/", kana: "リスポンシビリティ", tip: "biに一番強いアクセント。rで舌を丸めて開始。" },
+                    { word: "international", meaning: "国際的な", ipa: "/ˌɪn.tərˈnæʃ.ən.əl/", kana: "インターナショナル", tip: "3音節目のnaを最強、口を横に広く開けて発音。" },
+                    { word: "imagination", meaning: "想像力", ipa: "/ɪˌmædʒ.əˈneɪ.ʃən/", kana: "イマジネイション", tip: "「ネイ」に一番強いアクセント。" },
+                    { word: "appreciate", meaning: "感謝する", ipa: "/əˈpriː.ʃi.eɪt/", kana: "アプリシエイト", tip: "preを長く強く「プリー」。ciは「シ」。" },
+                    { word: "opportunity", meaning: "機会", ipa: "/ˌɑː.pərˈtuː.nə.ti/", kana: "オポチュニティ", tip: "tuに一番強いアクセント。最初のopは「ア」寄り。" },
+                    { word: "achievement", meaning: "達成・業績", ipa: "/əˈtʃiːv.mənt/", kana: "アチーヴメント", tip: "chieを強く長く。vで下唇を震わせます。" },
+                    { word: "characteristic", meaning: "特徴", ipa: "/ˌkær.ək.təˈrɪs.tɪk/", kana: "キャラクタリスティック", tip: "risに一番強いアクセント。chは「ク」。" },
+                    { word: "concentrate", meaning: "集中する", ipa: "/ˈkɑːn.sən.treɪt/", kana: "コンセントレイト", tip: "先頭のconを強く。trは滑らかにつなぎます。" },
+                    { word: "encyclopedia", meaning: "百科事典", ipa: "/ɪnˌsaɪ.kləˈpiː.di.ə/", kana: "エンサイクロペディア", tip: "peを一番強く長く「ピー」と発音します。" },
+                    { word: "enthusiastic", meaning: "熱狂的な", ipa: "/ɪnˌθuː.ziˈæs.tɪk/", kana: "エンスージアスティック", tip: "thは舌を挟んで息を出し、asを最強に。" },
+                    { word: "fortunately", meaning: "幸運にも", ipa: "/ˈfɔːr.tʃən.ət.li/", kana: "フォーチュネトリー", tip: "最初のforを強く。fは前歯と下唇。" },
+                    { word: "independence", meaning: "独立", ipa: "/ˌɪn.dɪˈpen.dəns/", kana: "インディペンデンス", tip: "penを一番強く。語尾のceは息だけで「ス」。" },
+                    { word: "neighborhood", meaning: "近所", ipa: "/ˈneɪ.bər.hʊd/", kana: "ネイバーフッド", tip: "eighは「エイ」。hoodは短い「フッ」。" },
+                    { word: "organization", meaning: "組織", ipa: "/ˌɔːr.ɡən.əˈzeɪ.ʃən/", kana: "オーガニゼイション", tip: "zaを強く「ゼイ」。s/zの濁りを意識。" },
+                    { word: "pronunciation", meaning: "発音", ipa: "/prəˌnʌn.siˈeɪ.ʃən/", kana: "プロナンシエイション", tip: "「ネイ」にアクセント。nunは短い「ナン」。" },
+                    { word: "relationship", meaning: "関係", ipa: "/rɪˈleɪ.ʃən.ʃɪp/", kana: "リレイションシップ", tip: "2音節目のlaを強く「レイ」。rから滑らかに。" },
+                    { word: "significance", meaning: "重要性", ipa: "/sɪɡˈnɪf.ɪ.kəns/", kana: "シグニフィカンス", tip: "niにアクセント。fは前歯と下唇で息を吐きます。" },
+                    { word: "temperature", meaning: "温度", ipa: "/ˈtem.prə.tʃər/", kana: "テンパラチャー", tip: "先頭のtemを強く。tureは軽く「チャー」。" },
+                    { word: "unfortunately", meaning: "残念ながら", ipa: "/ʌnˈfɔːr.tʃən.ət.li/", kana: "アンフォーチュネトリー", tip: "forを一番強く。rは舌を浮かせて丸めます。" },
+                    { word: "vocabulary", meaning: "語彙", ipa: "/voʊˈkæb.jə.ler.i/", kana: "ヴォキャブラリー", tip: "vで下唇を震わせ、caを最強に発音。" },
+                    { word: "atmosphere", meaning: "大気・雰囲気", ipa: "/ˈæt.mə.sfɪr/", kana: "アトモスフィア", tip: "最初のatを強く。phは「f」と同じ音。" },
+                    { word: "certificate", meaning: "証明書", ipa: "/sərˈtɪf.ɪ.kət/", kana: "サーティフィケイト", tip: "tiを強く発音。fは前歯を下唇に。" },
+                    { word: "development", meaning: "発展", ipa: "/dɪˈvel.əp.mənt/", kana: "ディヴェロップメント", tip: "velを一番強く。vでしっかり振動させます。" },
+                    { word: "extraordinary", meaning: "並外れた", ipa: "/ɪkˈstrɔːr.dən.er.i/", kana: "エクストローディナリー", tip: "2音節目のtrorを強く長く発音。" },
+                    { word: "generation", meaning: "世代", ipa: "/ˌdʒen.əˈreɪ.ʃən/", kana: "ジェネレイション", tip: "「レイ」に一番強いアクセント。" },
+                    { word: "absolutely", meaning: "絶対に", ipa: "/ˌæb.səˈluːt.li/", kana: "アブソリュートリー", tip: "luteを強く長く「ルート」。" },
+                    { word: "academic", meaning: "学問的な", ipa: "/ˌæk.əˈdem.ɪk/", kana: "アカデミック", tip: "demを一番強く発音します。" },
+                    { word: "accessible", meaning: "利用しやすい", ipa: "/əkˈses.ə.bəl/", kana: "アクセシブル", tip: "2音節目のcesを強く。語尾は舌先を歯茎に。" },
+                    { word: "accompany", meaning: "同行する", ipa: "/əˈkʌm.pə.ni/", kana: "アカンパニー", tip: "2音節目のcomを強く短い「ア」。" },
+                    { word: "accurate", meaning: "正確な", ipa: "/ˈæk.jər.ət/", kana: "アキュレイト", tip: "最初のacを強く。口を横に開けて発音。" },
+                    { word: "acknowledge", meaning: "認める", ipa: "/əkˈnɑː.lɪdʒ/", kana: "アクノレッジ", tip: "kは黙字。2音節目のnowを強く発音。" },
+                    { word: "advantage", meaning: "利点", ipa: "/ədˈvæn.tɪdʒ/", kana: "アドヴァンティッジ", tip: "2音節目のvanを強く。vで下唇を震わせます。" },
+                    { word: "agriculture", meaning: "農業", ipa: "/ˈæɡ.rə.kʌl.tʃər/", kana: "アグリカルチャー", tip: "最初のagを強く。lで舌先を歯茎に。" },
+                    { word: "alternative", meaning: "代替の", ipa: "/ɔːlˈtɜːr.nə.tɪv/", kana: "オルタナティヴ", tip: "2音節目のterを強く舌を丸めて発音。" },
+                    { word: "ambition", meaning: "野心", ipa: "/æmˈbɪʃ.ən/", kana: "アンビション", tip: "2音節目のbiを強く発音します。" },
+                    { word: "analyze", meaning: "分析する", ipa: "/ˈæn.əl.aɪz/", kana: "アナライズ", tip: "最初のanを強く。lで舌先を歯茎に。" },
+                    { word: "announcement", meaning: "発表", ipa: "/əˈnaʊns.mənt/", kana: "アナウンスメント", tip: "2音節目のnounceを強く発音。" },
+                    { word: "anxiety", meaning: "不安", ipa: "/æŋˈzaɪ.ə.ti/", kana: "アングザイエティ", tip: "2音節目のziを強く「ザイ」。" },
+                    { word: "apparent", meaning: "明らかな", ipa: "/əˈper.ənt/", kana: "アパレント", tip: "2音節目のparを強く。rで舌を丸めます。" },
+                    { word: "appropriate", meaning: "適切な", ipa: "/əˈproʊ.pri.ət/", kana: "アプロプリエイト", tip: "2音節目のproを強く「プロウ」。" },
+                    { word: "architecture", meaning: "建築", ipa: "/ˈɑːr.kə.tek.tʃər/", kana: "アーキテクチャー", tip: "chは「ク」の音。最初のarを強く。" },
+                    { word: "argument", meaning: "議論", ipa: "/ˈɑːr.ɡjə.mənt/", kana: "アーギュメント", tip: "最初のarで舌を軽く丸めて強く発音。" },
+                    { word: "artificial", meaning: "人工の", ipa: "/ˌɑːr.təˈfɪʃ.əl/", kana: "アーティフィシャル", tip: "fiに一番強いアクセント。fは前歯と下唇。" },
+                    { word: "association", meaning: "協会", ipa: "/əˌsoʊ.siˈeɪ.ʃən/", kana: "アソシエイション", tip: "「エイ」に一番強いアクセント。" },
+                    { word: "assumption", meaning: "仮定", ipa: "/əˈsʌmp.ʃən/", kana: "アサンプション", tip: "2音節目のsumpを強く発音します。" },
+                    { word: "authority", meaning: "権威", ipa: "/əˈθɔːr.ə.ti/", kana: "オーソリティ", tip: "thは舌を歯で挟んで息を出します。" },
+                    { word: "available", meaning: "利用可能な", ipa: "/əˈveɪ.lə.bəl/", kana: "アヴェイラブル", tip: "2音節目のvaiを強く。vで下唇を震わせます。" },
+                    { word: "awareness", meaning: "意識", ipa: "/əˈwer.nəs/", kana: "アウェアネス", tip: "2音節目のwareを強く。rで舌を丸めます。" },
+                    { word: "background", meaning: "背景", ipa: "/ˈbæk.ɡraʊnd/", kana: "バックグラウンド", tip: "最初のbackを強く。rで舌を丸めます。" },
+                    { word: "broadcast", meaning: "放送する", ipa: "/ˈbrɔːd.kæst/", kana: "ブロードキャスト", tip: "rで舌を丸め、broadを強く発音。" },
+                    { word: "capacity", meaning: "容量・能力", ipa: "/kəˈpæs.ə.ti/", kana: "キャパシティ", tip: "2音節目のpaを口を横に開けて最強に。" },
+                    { word: "category", meaning: "分類", ipa: "/ˈkæt.ə.ɡɔːr.i/", kana: "カテゴリー", tip: "最初のcatを強く発音します。" },
+                    { word: "ceremony", meaning: "儀式", ipa: "/ˈser.ə.moʊ.ni/", kana: "セレモニー", tip: "最初のceを強く。rで舌を丸めます。" },
+                    { word: "chemical", meaning: "化学の", ipa: "/ˈkem.ɪ.kəl/", kana: "ケミカル", tip: "chは「ク」の音。最初のcheを強く。" },
+                    { word: "circumstance", meaning: "状況", ipa: "/ˈsɜːr.kəm.stæns/", kana: "サーカムスタンス", tip: "最初のcirを強く舌を丸めて発音。" },
+                    { word: "citizen", meaning: "市民", ipa: "/ˈsɪt.ə.zən/", kana: "シティズン", tip: "最初のciを強く。zはしっかり濁らせます。" },
+                    { word: "collapse", meaning: "崩壊する", ipa: "/kəˈlæps/", kana: "コラプス", tip: "2音節目のlapseを強く。lで舌先を歯茎に。" },
+                    { word: "combination", meaning: "組み合わせ", ipa: "/ˌkɑːm.bəˈneɪ.ʃən/", kana: "コンビネイション", tip: "「ネイ」に一番強いアクセント。" },
+                    { word: "commercial", meaning: "商業の", ipa: "/kəˈmɜːr.ʃəl/", kana: "コマーシャル", tip: "2音節目のmerを強く舌を丸めて発音。" },
+                    { word: "commission", meaning: "委員会", ipa: "/kəˈmɪʃ.ən/", kana: "コミッション", tip: "2音節目のmisを強く発音します。" },
+                    { word: "commitment", meaning: "献身・約束", ipa: "/kəˈmɪt.mənt/", kana: "コミットメント", tip: "2音節目のmitを強く発音します。" },
+                    { word: "committee", meaning: "委員会", ipa: "/kəˈmɪt.i/", kana: "コミッティー", tip: "2音節目のmitを強く発音します。" },
+                    { word: "competition", meaning: "競争", ipa: "/ˌkɑːm.pəˈtɪʃ.ən/", kana: "コンペティション", tip: "tiに一番強いアクセント。" },
+                    { word: "complaint", meaning: "苦情", ipa: "/kəmˈpleɪnt/", kana: "コンプレイント", tip: "2音節目のplaintを強く。lで舌先を歯茎に。" },
+                    { word: "concept", meaning: "概念", ipa: "/ˈkɑːn.sept/", kana: "コンセプト", tip: "最初のconを強く。最後は息で止めます。" },
+                    { word: "conclusion", meaning: "結論", ipa: "/kənˈkluː.ʒən/", kana: "コンクルージョン", tip: "2音節目のcluを強く。sは柔らかい「ジュ」。" },
+                    { word: "confidence", meaning: "自信", ipa: "/ˈkɑːn.fə.dəns/", kana: "コンフィデンス", tip: "最初のconを強く。fは前歯と下唇。" },
+                    { word: "conflict", meaning: "対立", ipa: "/ˈkɑːn.flɪkt/", kana: "コンフリクト", tip: "最初のconを強く。fからlへの移行に注意。" },
+                    { word: "connection", meaning: "接続・関係", ipa: "/kəˈnek.ʃən/", kana: "コネクション", tip: "2音節目のnecを強く発音します。" },
+                    { word: "consequence", meaning: "結果", ipa: "/ˈkɑːn.sə.kwens/", kana: "コンシクエンス", tip: "最初のconを強く。語尾は息だけで「ス」。" },
+                    { word: "construction", meaning: "建設", ipa: "/kənˈstrʌk.ʃən/", kana: "コンストラクション", tip: "2音節目のstrucを強く発音します。" },
+                    { word: "consumer", meaning: "消費者", ipa: "/kənˈsuː.mər/", kana: "コンシューマー", tip: "2音節目のsuを強く長く「スー」。" },
+                    { word: "contemporary", meaning: "現代の", ipa: "/kənˈtem.pə.rer.i/", kana: "コンテンポラリー", tip: "2音節目のtemを強く発音します。" },
+                    { word: "contribution", meaning: "貢献", ipa: "/ˌkɑːn.trəˈbjuː.ʃən/", kana: "コントリビューション", tip: "buを一番強く「ビュー」。" },
+                    { word: "controversy", meaning: "論争", ipa: "/ˈkɑːn.trə.vɜːr.si/", kana: "コントロヴァーシー", tip: "最初のconを強く。vで下唇を震わせます。" },
+                    { word: "cooperation", meaning: "協力", ipa: "/koʊˌɑː.pəˈreɪ.ʃən/", kana: "コオペレイション", tip: "raの「レイ」に一番強いアクセント。" },
+                    { word: "curriculum", meaning: "教育課程", ipa: "/kəˈrɪk.jə.ləm/", kana: "カリキュラム", tip: "2音節目のricを強く。rで舌を丸めます。" },
+                    { word: "democratic", meaning: "民主的な", ipa: "/ˌdem.əˈkræt.ɪk/", kana: "デモクラティック", tip: "cratを一番強く口を横に開けて発音。" },
+                    { word: "demonstrate", meaning: "実演する", ipa: "/ˈdem.ən.streɪt/", kana: "デモンストレイト", tip: "最初のdemを強く。trは滑らかにつなぎます。" },
+                    { word: "destination", meaning: "目的地", ipa: "/ˌdes.təˈneɪ.ʃən/", kana: "デスティネイション", tip: "naの「ネイ」に一番強いアクセント。" }
+                ]
+            }
+        };
+
+        const SPEEDS = [
+            { id: "slow", label: "ゆっくり", sec: 5.0, desc: "5.0秒", icon: "turtle" },
+            { id: "normal", label: "標準", sec: 3.5, desc: "3.5秒", icon: "gauge" },
+            { id: "fast", label: "もっと速く", sec: 2.2, desc: "2.2秒", icon: "zap" }
+        ];
+
+        const STORAGE_KEY_HISTORY = "speakflash_history_v2";
+        const STORAGE_KEY_MASTERED = "speakflash_mastered_v2";
+        const STORAGE_KEY_RECENT = "speakflash_recent_v2";
+
+        /* =========================================================
+           2. アプリ状態（State）
+        ========================================================= */
+        let state = {
+            levelId: "elem5",
+            speedId: "normal",
+            questions: [],
+            currentIndex: 0,
+            score: 0,
+            combo: 0,
+            maxCombo: 0,
+            results: [],
+            isMuted: false,
+            isAnswering: false,
+            timerId: null,
+            timerStart: 0,
+            durationMs: 3500,
+            recognition: null,
+            speechSupported: false,
+            latestTranscript: ""
+        };
+
+        /* =========================================================
+           3. Web Audio API 効果音エンジン
+        ========================================================= */
+        let audioCtx = null;
+        function ensureAudio() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === "suspended") audioCtx.resume();
+        }
+
+        function playSound(type) {
+            if (state.isMuted) return;
+            try {
+                ensureAudio();
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                if (type === "correct") {
+                    osc.type = "triangle";
+                    osc.frequency.setValueAtTime(523.25, now);
+                    osc.frequency.setValueAtTime(659.25, now + 0.08);
+                    osc.frequency.setValueAtTime(783.99, now + 0.16);
+                    gain.gain.setValueAtTime(0.16, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+                    osc.start(now);
+                    osc.stop(now + 0.32);
+                } else if (type === "wrong") {
+                    osc.type = "sawtooth";
+                    osc.frequency.setValueAtTime(210, now);
+                    osc.frequency.linearRampToValueAtTime(145, now + 0.24);
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+                    osc.start(now);
+                    osc.stop(now + 0.26);
+                } else if (type === "fanfare") {
+                    [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+                        const o = audioCtx.createOscillator();
+                        const g = audioCtx.createGain();
+                        o.type = "triangle";
+                        o.connect(g);
+                        g.connect(audioCtx.destination);
+                        o.frequency.setValueAtTime(freq, now + i * 0.1);
+                        g.gain.setValueAtTime(0.14, now + i * 0.1);
+                        g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.1 + 0.45);
+                        o.start(now + i * 0.1);
+                        o.stop(now + i * 0.1 + 0.45);
+                    });
+                }
+            } catch (e) {}
+        }
+
+        function toggleMute() {
+            state.isMuted = !state.isMuted;
+            document.getElementById("muteIcon").setAttribute("data-lucide", state.isMuted ? "volume-x" : "volume-2");
+            lucide.createIcons();
+        }
+
+        /* =========================================================
+           4. localStorage ヘルパー（履歴・クリア済み・重複防止）
+        ========================================================= */
+        function loadJSON(key, fallback) {
+            try {
+                const raw = localStorage.getItem(key);
+                return raw ? JSON.parse(raw) : fallback;
+            } catch (e) {
+                return fallback;
+            }
+        }
+        function saveJSON(key, val) {
+            try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
+        }
+
+        function getMastered(levelId) {
+            const all = loadJSON(STORAGE_KEY_MASTERED, {});
+            return new Set(all[levelId] || []);
+        }
+        function markMastered(levelId, word) {
+            const all = loadJSON(STORAGE_KEY_MASTERED, {});
+            const set = new Set(all[levelId] || []);
+            set.add(word);
+            all[levelId] = Array.from(set);
+            saveJSON(STORAGE_KEY_MASTERED, all);
+        }
+
+        function pick20SmartQuestions(levelId) {
+            const allWords = WORD_BANK[levelId].words;
+            const recentMap = loadJSON(STORAGE_KEY_RECENT, {});
+            let used = new Set(recentMap[levelId] || []);
+
+            // まだ出題されていない単語を抽出
+            let unasked = allWords.filter(w => !used.has(w.word));
+
+            // 残り20語未満ならリセットして全80語から再度シャッフル
+            let selected = [];
+            if (unasked.length >= 20) {
+                selected = shuffle(unasked).slice(0, 20);
+            } else {
+                selected = [...shuffle(unasked)];
+                const remainingPool = shuffle(allWords.filter(w => used.has(w.word)));
+                selected.push(...remainingPool.slice(0, 20 - selected.length));
+                used = new Set(); // 新しいサイクルを開始
+            }
+
+            selected.forEach(w => used.add(w.word));
+            recentMap[levelId] = Array.from(used);
+            saveJSON(STORAGE_KEY_RECENT, recentMap);
+
+            return shuffle(selected);
+        }
+
+        /* =========================================================
+           5. 初期化・UI描画
+        ========================================================= */
+        window.addEventListener("DOMContentLoaded", () => {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            state.speechSupported = Boolean(SpeechRecognition);
+
+            renderLevelButtons();
+            renderSpeedButtons();
+            renderHistory("top-history-container", true);
+            lucide.createIcons();
+
+            if (!state.speechSupported) {
+                showMicStatus("お使いのブラウザは音声認識に対応していません。Google Chrome または Microsoft Edge をご利用ください（手動判定ボタンを表示しています）。", "warning");
+                document.getElementById("manualPassBtn").classList.remove("hidden");
+            }
+        });
+
+        function renderLevelButtons() {
+            const container = document.getElementById("level-grid");
+            container.innerHTML = Object.entries(WORD_BANK).map(([id, info]) => {
+                const active = state.levelId === id;
+                const total = info.words.length;
+                const masteredCount = getMastered(id).size;
+                const pct = Math.min(100, Math.round((masteredCount / total) * 100));
+                return `
+                    <button onclick="selectLevel('${id}')" class="p-3.5 rounded-2xl border-2 text-left transition-all flex flex-col justify-between ${
+                        active
+                        ? 'border-indigo-600 bg-indigo-50/90 shadow-md shadow-indigo-100'
+                        : 'border-slate-200/80 bg-white hover:border-indigo-300'
+                    }">
+                        <div>
+                            <div class="flex items-center justify-between gap-1 mb-1">
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${active ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-500'}">${total}語</span>
+                                <span class="text-[10px] font-bold ${pct === 100 ? 'text-amber-500' : 'text-emerald-600'}">${pct}%</span>
+                            </div>
+                            <span class="block text-sm font-black ${active ? 'text-indigo-950' : 'text-slate-700'}">${info.label}</span>
+                        </div>
+                        <div class="mt-3">
+                            <div class="flex items-center justify-between text-[10px] font-bold text-slate-500 mb-1">
+                                <span>クリア済み</span>
+                                <span>${masteredCount} / ${total}語</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-slate-200/80 rounded-full overflow-hidden">
+                                <div class="h-full rounded-full ${pct === 100 ? 'bg-amber-400' : 'bg-emerald-500'}" style="width: ${pct}%"></div>
+                            </div>
+                        </div>
+                    </button>
+                `;
+            }).join("");
+        }
+
+        function selectLevel(id) {
+            state.levelId = id;
+            renderLevelButtons();
+        }
+
+        function renderSpeedButtons() {
+            const container = document.getElementById("speed-grid");
+            container.innerHTML = SPEEDS.map(s => {
+                const active = state.speedId === s.id;
+                return `
+                    <button onclick="selectSpeed('${s.id}')" class="p-3 rounded-2xl border-2 flex flex-col items-center justify-center gap-1 transition-all ${
+                        active
+                        ? 'border-indigo-600 bg-indigo-600 text-white shadow-md shadow-indigo-200'
+                        : 'border-slate-200/80 bg-white text-slate-700 hover:border-indigo-300'
+                    }">
+                        <i data-lucide="${s.icon}" class="w-4 h-4 ${active ? 'text-white' : 'text-indigo-500'}"></i>
+                        <span class="text-xs sm:text-sm font-black">${s.label}</span>
+                        <span class="text-[11px] font-medium ${active ? 'text-indigo-100' : 'text-slate-400'}">${s.desc}</span>
+                    </button>
+                `;
+            }).join("");
+            lucide.createIcons();
+        }
+
+        function selectSpeed(id) {
+            state.speedId = id;
+            renderSpeedButtons();
+        }
+
+        function showScreen(name) {
+            ["start", "quiz", "result"].forEach(s => {
+                document.getElementById(`screen-${s}`).classList.toggle("hidden", s !== name);
+            });
+            if (name === "start") {
+                stopRecognitionAndTimer();
+                renderLevelButtons();
+                renderHistory("top-history-container", true);
+            }
+            lucide.createIcons();
+        }
+
+        function showMicStatus(msg, type = "info") {
+            const bar = document.getElementById("mic-status-bar");
+            bar.classList.remove("hidden", "bg-emerald-50", "text-emerald-700", "bg-amber-50", "text-amber-800", "bg-rose-50", "text-rose-700");
+            if (type === "ok") bar.classList.add("bg-emerald-50", "text-emerald-700");
+            else if (type === "warning") bar.classList.add("bg-amber-50", "text-amber-800");
+            else bar.classList.add("bg-rose-50", "text-rose-700");
+            bar.innerHTML = `<i data-lucide="${type === 'ok' ? 'check-circle-2' : 'alert-circle'}" class="w-4 h-4 shrink-0"></i><span>${msg}</span>`;
+            lucide.createIcons();
+        }
+
+        async function testMic() {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                showMicStatus("この環境ではマイクアクセスAPIが利用できません。", "error");
+                return;
+            }
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                stream.getTracks().forEach(t => t.stop());
+                showMicStatus("マイクの準備ができました！「スタート！」を押して始めましょう。", "ok");
+            } catch (err) {
+                showMicStatus("マイクの使用が許可されませんでした。ブラウザのアドレスバーから許可してください。", "error");
+            }
+        }
+
+        /* =========================================================
+           6. クイズ進行・厳しめの発音判定
+        ========================================================= */
+        function shuffle(arr) {
+            const a = [...arr];
+            for (let i = a.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [a[i], a[j]] = [a[j], a[i]];
+            }
+            return a;
+        }
+
+        function startQuiz() {
+            ensureAudio();
+            const level = WORD_BANK[state.levelId];
+            const speed = SPEEDS.find(s => s.id === state.speedId);
+
+            state.questions = pick20SmartQuestions(state.levelId);
+            state.currentIndex = 0;
+            state.score = 0;
+            state.combo = 0;
+            state.maxCombo = 0;
+            state.results = [];
+            state.durationMs = speed.sec * 1000;
+
+            document.getElementById("quiz-level-badge").textContent = level.short;
+            document.getElementById("quiz-speed-badge").textContent = `${speed.label} ${speed.desc}`;
+            document.getElementById("quiz-score").textContent = "0";
+            updateComboUI();
+
+            showScreen("quiz");
+            nextQuestion();
+        }
+
+        function abortQuiz() {
+            stopRecognitionAndTimer();
+            showScreen("start");
+        }
+
+        function nextQuestion() {
+            if (state.currentIndex >= 20) {
+                finishQuiz();
+                return;
+            }
+
+            const q = state.questions[state.currentIndex];
+            state.isAnswering = true;
+            state.latestTranscript = "";
+
+            document.getElementById("quiz-current-num").textContent = state.currentIndex + 1;
+            document.getElementById("feedback-overlay").classList.add("hidden");
+            document.getElementById("live-transcript").textContent = state.speechSupported ? "発音してください..." : "マイク非対応（手動判定またはスキップ）";
+
+            const wordContent = document.getElementById("word-card-content");
+            wordContent.classList.remove("animate-pop-in");
+            void wordContent.offsetWidth;
+            wordContent.classList.add("animate-pop-in");
+            document.getElementById("quiz-word").textContent = q.word;
+            document.getElementById("quiz-meaning").textContent = q.meaning;
+
+            startTimer();
+            if (state.speechSupported) startRecognition(q.word);
+        }
+
+        function startTimer() {
+            cancelAnimationFrame(state.timerId);
+            const bar = document.getElementById("timer-bar");
+            const text = document.getElementById("timer-text");
+            state.timerStart = performance.now();
+
+            function tick(now) {
+                if (!state.isAnswering) return;
+                const elapsed = now - state.timerStart;
+                const remaining = Math.max(0, state.durationMs - elapsed);
+                bar.style.width = `${(remaining / state.durationMs) * 100}%`;
+                text.textContent = (remaining / 1000).toFixed(1);
+
+                if (remaining <= 0) {
+                    finalizeAnswer(false, state.latestTranscript || "");
+                } else {
+                    state.timerId = requestAnimationFrame(tick);
+                }
+            }
+            state.timerId = requestAnimationFrame(tick);
+        }
+
+        function stopRecognitionAndTimer() {
+            state.isAnswering = false;
+            cancelAnimationFrame(state.timerId);
+            if (state.recognition) {
+                try {
+                    state.recognition.onresult = null;
+                    state.recognition.onerror = null;
+                    state.recognition.onend = null;
+                    state.recognition.abort();
+                } catch (e) {}
+                state.recognition = null;
+            }
+            document.getElementById("mic-indicator").classList.remove("mic-listening");
+        }
+
+        function normalizeWord(str) {
+            return (str || "").toLowerCase().replace(/[.,!?;:'"’\-]/g, " ").replace(/\s+/g, " ").trim();
+        }
+
+        function isStrictMatch(targetWord, candidates) {
+            const target = normalizeWord(targetWord);
+            for (const raw of candidates) {
+                const heard = normalizeWord(raw);
+                if (!heard) continue;
+                if (heard === target) return { ok: true, matched: raw.trim() };
+            }
+            return { ok: false, matched: candidates[0] ? candidates[0].trim() : "" };
+        }
+
+        function startRecognition(targetWord) {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) return;
+
+            try {
+                const rec = new SpeechRecognition();
+                state.recognition = rec;
+                rec.lang = "en-US";
+                rec.interimResults = true;
+                rec.maxAlternatives = 3;
+                rec.continuous = false;
+
+                document.getElementById("mic-indicator").classList.add("mic-listening");
+
+                rec.onresult = (event) => {
+                    if (!state.isAnswering) return;
+                    const last = event.results[event.results.length - 1];
+                    const candidates = [];
+                    for (let i = 0; i < last.length; i++) candidates.push(last[i].transcript);
+
+                    state.latestTranscript = candidates[0] || "";
+                    document.getElementById("live-transcript").textContent = `聞き取り中: "${state.latestTranscript}"`;
+
+                    const check = isStrictMatch(targetWord, candidates);
+                    if (check.ok) {
+                        finalizeAnswer(true, check.matched);
+                    } else if (last.isFinal) {
+                        document.getElementById("live-transcript").textContent = `認識: "${state.latestTranscript}"（もう一度！）`;
+                    }
+                };
+
+                rec.onerror = (e) => {
+                    if (e.error === "not-allowed") {
+                        document.getElementById("live-transcript").textContent = "マイクが許可されていません";
+                        document.getElementById("manualPassBtn").classList.remove("hidden");
+                    }
+                };
+
+                rec.onend = () => {
+                    if (state.isAnswering && state.speechSupported) {
+                        try { rec.start(); } catch (e) {}
+                    }
+                };
+
+                rec.start();
+            } catch (e) {}
+        }
+
+        function manualSkip() {
+            if (state.isAnswering) finalizeAnswer(false, "スキップ");
+        }
+        function manualPass() {
+            if (state.isAnswering) {
+                const q = state.questions[state.currentIndex];
+                finalizeAnswer(true, `${q.word}（手動）`);
+            }
+        }
+
+        function finalizeAnswer(isCorrect, heardText) {
+            if (!state.isAnswering) return;
+            stopRecognitionAndTimer();
+
+            const q = state.questions[state.currentIndex];
+            state.results.push({ wordObj: q, isCorrect, heard: heardText || "" });
+
+            const overlay = document.getElementById("feedback-overlay");
+            const icon = document.getElementById("feedback-icon");
+            const title = document.getElementById("feedback-title");
+            const heard = document.getElementById("feedback-heard");
+
+            if (isCorrect) {
+                markMastered(state.levelId, q.word);
+                state.combo++;
+                if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+                state.score += 100 + Math.min(state.combo - 1, 5) * 10;
+                playSound("correct");
+
+                icon.className = "w-24 h-24 rounded-full flex items-center justify-center mb-3 shadow-lg bg-emerald-500 text-white";
+                icon.innerHTML = `<i data-lucide="circle" class="w-14 h-14 stroke-[3]"></i>`;
+                title.className = "text-3xl font-black mb-1 text-emerald-600";
+                title.textContent = state.combo >= 3 ? `正解！ (${state.combo} COMBO!)` : "正解！";
+                heard.textContent = `聞き取れた音: "${heardText}"`;
+            } else {
+                state.combo = 0;
+                playSound("wrong");
+
+                icon.className = "w-24 h-24 rounded-full flex items-center justify-center mb-3 shadow-lg bg-rose-500 text-white";
+                icon.innerHTML = `<i data-lucide="x" class="w-14 h-14 stroke-[3]"></i>`;
+                title.className = "text-3xl font-black mb-1 text-rose-600";
+                title.textContent = "おしい！";
+                heard.textContent = heardText ? `聞き取れた音: "${heardText}"` : "無音 / 時間切れ";
+            }
+
+            document.getElementById("quiz-score").textContent = state.score;
+            updateComboUI();
+            overlay.classList.remove("hidden");
+            lucide.createIcons();
+
+            state.currentIndex++;
+            setTimeout(() => nextQuestion(), 900);
+        }
+
+        function updateComboUI() {
+            const badge = document.getElementById("combo-badge");
+            if (state.combo >= 2) {
+                badge.classList.remove("hidden");
+                badge.classList.add("flex");
+                document.getElementById("combo-count").textContent = state.combo;
+            } else {
+                badge.classList.add("hidden");
+                badge.classList.remove("flex");
+            }
+        }
+
+        /* =========================================================
+           7. 結果画面・フィードバック・紙吹雪
+        ========================================================= */
+        function finishQuiz() {
+            stopRecognitionAndTimer();
+            const correctCount = state.results.filter(r => r.isCorrect).length;
+            const rate = Math.round((correctCount / 20) * 100);
+            const level = WORD_BANK[state.levelId];
+            const speed = SPEEDS.find(s => s.id === state.speedId);
+
+            // 履歴保存
+            const list = loadJSON(STORAGE_KEY_HISTORY, []);
+            list.push({
+                date: new Date().toISOString(),
+                levelId: state.levelId,
+                levelLabel: level.label,
+                speedLabel: speed.label,
+                correct: correctCount,
+                score: state.score
+            });
+            if (list.length > 50) list.splice(0, list.length - 50);
+            saveJSON(STORAGE_KEY_HISTORY, list);
+
+            // コメント判定
+            let comment = "";
+            let sub = "";
+            let colorClass = "text-indigo-700";
+
+            if (correctCount === 20) {
+                comment = "全問クリア！";
+                sub = "パーフェクト達成！素晴らしい発音力です！次のスピードにも挑戦しよう。";
+                colorClass = "text-amber-500";
+                playSound("fanfare");
+                launchConfetti();
+            } else if (correctCount >= 15) {
+                comment = "よくできました";
+                sub = "とても高い正答率です！間違えた単語をお手本で確認しよう。";
+                colorClass = "text-emerald-600";
+                if (correctCount >= 16) launchConfetti();
+            } else if (correctCount >= 10) {
+                comment = "あと少し";
+                sub = "いいペースです。改善ポイントを意識してもう一度チャレンジしよう。";
+                colorClass = "text-indigo-600";
+            } else {
+                comment = "繰り返しチャレンジしよう";
+                sub = "まずは「ゆっくり」モードでお手本を聴きながら練習するのがおすすめです！";
+                colorClass = "text-rose-600";
+            }
+
+            document.getElementById("result-meta").textContent = `${level.label} • ${speed.label} (${speed.desc})`;
+            const commentEl = document.getElementById("result-comment");
+            commentEl.textContent = comment;
+            commentEl.className = `text-3xl sm:text-4xl font-black tracking-tight mb-2 ${colorClass}`;
+            document.getElementById("result-subcomment").textContent = sub;
+            document.getElementById("result-correct").textContent = correctCount;
+            document.getElementById("result-rate").textContent = rate;
+            document.getElementById("result-score").textContent = state.score;
+
+            // 間違えた単語のレビュー
+            const wrongs = state.results.filter(r => !r.isCorrect);
+            document.getElementById("wrong-count-badge").textContent = `${wrongs.length}問`;
+            const reviewList = document.getElementById("review-list");
+
+            if (wrongs.length === 0) {
+                reviewList.innerHTML = `
+                    <div class="text-center py-8 bg-emerald-50 rounded-2xl border border-emerald-100">
+                        <i data-lucide="award" class="w-12 h-12 text-emerald-500 mx-auto mb-2"></i>
+                        <p class="font-bold text-emerald-800">間違えた問題はありません！完璧です！</p>
+                    </div>
+                `;
+            } else {
+                reviewList.innerHTML = wrongs.map(item => {
+                    const w = item.wordObj;
+                    const heardLabel = item.heard ? `聞き取れた音: "${item.heard}"` : "無音 / 時間切れ";
+                    return `
+                        <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-white transition-colors">
+                            <div class="flex flex-wrap items-start justify-between gap-3 mb-2">
+                                <div>
+                                    <div class="flex items-baseline gap-2.5 flex-wrap">
+                                        <span class="text-2xl font-black text-slate-800">${w.word}</span>
+                                        <span class="text-xs font-mono text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md">${w.ipa}</span>
+                                        <span class="text-xs font-bold text-slate-500">${w.meaning}（${w.kana}）</span>
+                                    </div>
+                                    <p class="text-xs font-bold text-rose-600 mt-1 flex items-center gap-1">
+                                        <i data-lucide="mic-off" class="w-3.5 h-3.5"></i> ${heardLabel}
+                                    </p>
+                                </div>
+                                <button onclick="speakWord('${w.word.replace(/'/g, "\\'")}')" class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition-colors">
+                                    <i data-lucide="volume-2" class="w-4 h-4"></i>
+                                    お手本を聴く
+                                </button>
+                            </div>
+                            <div class="text-xs text-slate-700 bg-amber-50/90 border border-amber-200/70 rounded-xl px-3.5 py-2.5 leading-relaxed flex items-start gap-2">
+                                <span class="font-bold text-amber-700 shrink-0">改善ポイント:</span>
+                                <span>${w.tip}</span>
+                            </div>
+                        </div>
+                    `;
+                }).join("");
+            }
+
+            renderHistory("result-history-container", false);
+            showScreen("result");
+        }
+
+        function speakWord(word) {
+            if (!("speechSynthesis" in window)) return;
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(word);
+            utter.lang = "en-US";
+            utter.rate = 0.85;
+            window.speechSynthesis.speak(utter);
+        }
+
+        function launchConfetti() {
+            const colors = ["#6366f1", "#10b981", "#f59e0b", "#ec4899", "#3b82f6"];
+            for (let i = 0; i < 65; i++) {
+                const el = document.createElement("div");
+                el.className = "confetti";
+                el.style.left = Math.random() * 100 + "vw";
+                el.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                el.style.width = (Math.random() * 8 + 6) + "px";
+                el.style.height = (Math.random() * 8 + 6) + "px";
+                el.style.borderRadius = Math.random() > 0.5 ? "50%" : "2px";
+                el.style.animationDuration = (Math.random() * 2 + 2.2) + "s";
+                el.style.animationDelay = (Math.random() * 0.6) + "s";
+                document.body.appendChild(el);
+                setTimeout(() => el.remove(), 4200);
+            }
+        }
+
+        /* =========================================================
+           8. 成長記録グラフ＆リセットモーダル
+        ========================================================= */
+        function openResetModal() {
+            const modal = document.getElementById("reset-modal");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+            lucide.createIcons();
+        }
+        function closeResetModal() {
+            const modal = document.getElementById("reset-modal");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+        }
+        function confirmResetAll() {
+            localStorage.removeItem(STORAGE_KEY_HISTORY);
+            localStorage.removeItem(STORAGE_KEY_MASTERED);
+            localStorage.removeItem(STORAGE_KEY_RECENT);
+            closeResetModal();
+            renderLevelButtons();
+            renderHistory("top-history-container", true);
+        }
+
+        function formatDate(iso) {
+            const d = new Date(iso);
+            return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+        }
+
+        function renderHistory(containerId, compact) {
+            const container = document.getElementById(containerId);
+            const list = loadJSON(STORAGE_KEY_HISTORY, []);
+
+            if (list.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-6 text-slate-400 text-xs bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                        まだ挑戦記録がありません。20問クリアするとここに成長グラフが表示されます！
+                    </div>
+                `;
+                return;
+            }
+
+            const recent = list.slice(-10);
+            const avg = (list.reduce((sum, x) => sum + x.correct, 0) / list.length).toFixed(1);
+            const best = Math.max(...list.map(x => x.correct));
+
+            const barWidth = 100 / Math.max(recent.length, 1);
+            const bars = recent.map((item, i) => {
+                const pct = Math.max(8, (item.correct / 20) * 100);
+                const x = i * barWidth + barWidth * 0.18;
+                const w = barWidth * 0.64;
+                const y = 100 - pct;
+                const fill = item.correct === 20 ? "#f59e0b" : item.correct >= 15 ? "#10b981" : item.correct >= 10 ? "#6366f1" : "#f43f5e";
+                return `
+                    <g>
+                        <rect x="${x}%" y="${y}%" width="${w}%" height="${pct}%" rx="4" fill="${fill}" opacity="0.9"></rect>
+                        <text x="${x + w / 2}%" y="${Math.max(y - 4, 10)}%" text-anchor="middle" font-size="10" font-weight="bold" fill="#334155">${item.correct}</text>
+                    </g>
+                `;
+            }).join("");
+
+            const rows = [...recent].reverse().slice(0, compact ? 3 : 10).map(item => `
+                <div class="flex items-center justify-between text-xs py-1.5 border-b border-slate-100 last:border-0">
+                    <div class="flex items-center gap-2">
+                        <span class="text-slate-400 font-mono text-[11px]">${formatDate(item.date)}</span>
+                        <span class="font-bold text-slate-700">${item.levelLabel}</span>
+                        <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">${item.speedLabel}</span>
+                    </div>
+                    <span class="font-black ${item.correct >= 15 ? 'text-emerald-600' : item.correct >= 10 ? 'text-indigo-600' : 'text-rose-600'}">${item.correct}/20問</span>
+                </div>
+            `).join("");
+
+            container.innerHTML = `
+                <div class="flex items-center gap-4 mb-2 text-xs">
+                    <span class="text-slate-500">挑戦回数: <strong class="text-slate-800">${list.length}回</strong></span>
+                    <span class="text-slate-500">平均: <strong class="text-indigo-600">${avg}問</strong></span>
+                    <span class="text-slate-500">最高: <strong class="text-amber-600">${best}/20問</strong></span>
+                </div>
+                <div class="w-full h-24 bg-slate-50 rounded-xl p-2 border border-slate-100 mb-3">
+                    <svg class="w-full h-full overflow-visible" preserveAspectRatio="none">${bars}</svg>
+                </div>
+                <div class="max-h-40 overflow-y-auto pr-1">${rows}</div>
+            `;
+        }
+    </script>
+</body>
+</html>
